@@ -34,7 +34,7 @@ h1 span{display:block;font:900 min(3.15vw,5vh)/1.35 'Malgun Gothic',sans-serif;l
 <nav><button id="go"><span id="label">근무 시작</span> ▶</button>
 <button id="load" hidden>이어하기</button><button id="restart" hidden>처음부터</button></nav>
 <div class="row"><button id="dev">제작자 모드 OFF</button><div id="chooser" hidden><button id="one">1 · 배터리 수집</button><button id="two">2 · CCTV 감시</button></div></div>
-<footer>WASD 이동　 마우스·← → 회전　 SHIFT 달리기　 F 손전등　 E 조사　 TAB 지도<span>THE KIKI　//　V.0.11.1</span></footer>
+<footer>WASD 이동　 마우스·← → 회전　 SHIFT 달리기　 F 손전등　 E 조사　 TAB 지도<span>THE KIKI　//　V.0.12</span></footer>
 </main>
 <script>
 'use strict';
@@ -82,34 +82,27 @@ box(battery,'#342910',48,62,64,51);
 txt('+',80,55,32,'#221d11','center',battery);
 txt('ϟ',80,103,42,'#ffce40','center',battery);
 txt('−',80,135,26,'#31280e','center',battery);
-const map=[
-'#################',
-'#.....#.........#',
-'#...#.#.###.#...#',
-'#...#...#...#...#',
-'###.###.#.###.#.#',
-'#.......#.....#.#',
-'#.###.#####.###.#',
-'#.#...#...#...#.#',
-'#.#.###.#.###.#.#',
-'#.......#.......#',
-'###.###.#.###.###',
-'#...#...#...#...#',
-'#...#.#####.#...#',
-'#...............#',
-'#################'];
-// The five interior tiles on each axis match the office's local walkable area.
+const cols=25,rows=19;
 const officeMap=['###M###','#.....#','#.....#','A.....B','#.....#','#.....#','#LL#LL#'];
-const hub={x:map[0].length/2,y:map.length/2,r:(officeMap.length-2)/2};
-for(let y=0;y<map.length;y++){
- map[y]=[...map[y]].map((tile,x)=>{
-  const dx=x+.5-hub.x,dy=y+.5-hub.y,d=Math.max(Math.abs(dx),Math.abs(dy));
-  if(d===hub.r+.5)return '.';
-  if(d>hub.r)return tile;
-  if(dy===0&&Math.abs(dx)===hub.r-.5)return dx<0?'A':'B';
-  return 'H'
- }).join('')
-}
+const hub={x:12.5,y:9.5,r:2.5};
+const zones=[
+ {x:1,y:1,w:6,h:7,name:'케프링필드',type:'무기창',color:'#edab6f'},
+ {x:18,y:1,w:6,h:7,name:'다용토 멀티 채팅방',type:'전산실',color:'#76d1ee'},
+ {x:1,y:11,w:6,h:7,name:'헬만 팬클럽',type:'동아리 모임',color:'#d7a3fc'},
+ {x:18,y:11,w:6,h:7,name:'상임상원의원 의석회의실 방',type:'회의실',color:'#f7d57c'},
+ {x:8,y:1,w:9,h:5,name:'북쪽 홀',type:'방송 무대',color:'#91d8b0'},
+ {x:8,y:13,w:9,h:5,name:'남쪽 홀',type:'대기 로비',color:'#90baff'},
+ {x:8,y:6,w:2,h:7,name:'왼쪽 문 A',type:'서쪽 통로',color:'#b5c9c6'},
+ {x:15,y:6,w:2,h:7,name:'오른쪽 문 B',type:'동쪽 통로',color:'#b5c9c6'}
+];
+const zoneAt=(x,y)=>zones.find(r=>x>=r.x&&x<r.x+r.w&&y>=r.y&&y<r.y+r.h);
+const map=Array.from({length:rows},(_,y)=>Array.from({length:cols},(_,x)=>{
+ if(zoneAt(x,y))return '.';
+ if((x===7||x===17)&&[3,4,14,15].includes(y))return '.';
+ if([3,4,20,21].includes(x)&&y>=8&&y<=10)return '.';
+ if(x>=10&&x<=14&&y>=7&&y<=11)return y===9&&x===10?'A':y===9&&x===14?'B':'H';
+ return '#'
+}).join(''));
 function drawHub(cell,inside){
  const r=cell*hub.r;
  c.save();c.translate(hub.x*cell,hub.y*cell);
@@ -127,16 +120,9 @@ function drawHub(cell,inside){
  }
  c.restore()
 }
-const zones=[
- {x:1,y:1,name:'케프링필드',type:'무기창',color:'#edab6f'},
- {x:13,y:1,name:'다용토 멀티 채팅방',type:'전산실',color:'#76d1ee'},
- {x:1,y:11,name:'헬만 팬클럽',type:'동아리 모임',color:'#d7a3fc'},
- {x:13,y:11,name:'상임상원의원 의석회의실 방',type:'회의실',color:'#f7d57c'}
-];
-const zoneAt=(x,y)=>zones.find(r=>x>=r.x&&x<r.x+3&&y>=r.y&&y<r.y+3);
-const drums=[[1,3],[15,3],[1,11],[15,11],[5,9]].map(([x,y])=>({x:x+.5,y:y+.5,kind:'drum'}));
+const drums=[[1,6],[23,6],[1,12],[23,12],[9,2],[15,16]].map(([x,y])=>({x:x+.5,y:y+.5,kind:'drum'}));
 const potionSeconds=5;
-const potion={x:1.5,y:13.5,kind:'potion'};
+const potion={x:2.5,y:16.5,kind:'potion'};
 let hiddenIn=null,used=false,frozen=0,moved=false,guidance;
 const drum=surface(150,200),flask=surface(150,180);
 {
@@ -160,10 +146,10 @@ function spotted(){return dist(p,m)<8&&visible(p,m)}
 // Multi-source shortest paths, rebuilt only when the battery set changes.
 function buildGuide(){
  guidance=new Map();let queue=[];
- for(let o of items){queue.push(o);guidance.set((o.y|0)*17+(o.x|0),o)}
+ for(let o of items){queue.push(o);guidance.set((o.y|0)*cols+(o.x|0),o)}
  for(let o of queue){
   for(let [dx,dy] of [[1,0],[-1,0],[0,1],[0,-1]]){
-   let x=o.x+dx,y=o.y+dy,id=(y|0)*17+(x|0);
+   let x=o.x+dx,y=o.y+dy,id=(y|0)*cols+(x|0);
    if(!walk(x,y)||guidance.has(id))continue;
    let node={x,y,next:o};guidance.set(id,node);queue.push(node)
   }
@@ -186,7 +172,7 @@ function kikiArrow(){
 function compass(){
  if(!moved||hiddenIn||!items.length)return;
  if(!guidance)buildGuide();
- let o=guidance.get((p.y|0)*17+(p.x|0));
+ let o=guidance.get((p.y|0)*cols+(p.x|0));
  if(!o)return;
  while(o.next&&visible(p,o.next)&&[-.17,.17].every(x=>[-.17,.17].every(y=>visible({x:p.x+x,y:p.y+y},o.next))))o=o.next;
  if(dist(p,o)<.9&&!o.next)return;
@@ -211,9 +197,9 @@ function fx(hz,end,len,vol=.3,type='sine'){
 }
 $('sound').onclick=()=>{sound=!sound;audio();$('sound').textContent=sound?'소리 ON':'소리 OFF';fx(500,400,.1)};
 function reset(){
- p={x:1.7,y:1.5,a:0};m={x:15.5,y:13.5};
+ p={x:1.7,y:1.5,a:0};m={x:22.5,y:16.5};
  hiddenIn=guidance=null;used=moved=false;frozen=0;
- items=[[3,3],[3,13],[11,8],[14,2],[13,13]].map(([x,y],id)=>({id,x:x+.5,y:y+.5}));
+ items=[[5,2],[5,16],[12,2],[19,2],[19,16]].map(([x,y],id)=>({id,x:x+.5,y:y+.5}));
  charge=energy=100;light=true;t=beat=alertTime=step=stun=cool=flash=0;goal=null;seen=false;near=null
 }
 const saveKey='dead-air.mm900.05.checkpoint.v1';
@@ -331,11 +317,11 @@ function visible(a,b){
  return true
 }
 function route(a,b){
- let start=(a.y|0)*17+(a.x|0),end=(b.y|0)*17+(b.x|0),q=[start],prev={[start]:-1};
+ let start=(a.y|0)*cols+(a.x|0),end=(b.y|0)*cols+(b.x|0),q=[start],prev={[start]:-1};
  if(start===end)return b;
  for(let v of q){
- if(v===end){while(prev[v]!==start)v=prev[v];return {x:v%17+.5,y:(v/17|0)+.5}}
- for(let u of [v+1,v-1,v+17,v-17])if(!(u in prev)&&walk(u%17,u/17|0)){prev[u]=v;q.push(u)}
+ if(v===end){while(prev[v]!==start)v=prev[v];return {x:v%cols+.5,y:(v/cols|0)+.5}}
+ for(let u of [v+1,v-1,v+cols,v-cols])if(!(u in prev)&&walk(u%cols,u/cols|0)){prev[u]=v;q.push(u)}
  }
  return a
 }
@@ -356,7 +342,7 @@ function update(dt){
  if(moving){step-=dt;if(step<=0){step=running?.29:.46;fx(110,36,.15,running?.44:.19)}}
  let d=dist(p,m);seen=!hiddenIn&&spotted();
  if(seen||(running&&d<8)){alertTime=4;goal={x:p.x,y:p.y}}else alertTime-=dt;
- if(!goal||dist(m,goal)<.1){do{goal={x:(Math.random()*15|0)+1.5,y:(Math.random()*13|0)+1.5}}while(!walk(goal.x,goal.y))}
+ if(!goal||dist(m,goal)<.1){do{goal={x:(Math.random()*(cols-2)|0)+1.5,y:(Math.random()*(rows-2)|0)+1.5}}while(!walk(goal.x,goal.y))}
  cool-=dt;stun-=dt;
  if(seen&&light&&d<5&&cool<=0&&((m.x-p.x)*a+(m.y-p.y)*b)>.963*d){
  stun=2.4;cool=8;charge=Math.max(0,charge-8);fx(900,50,.65,.24,'sawtooth')
@@ -394,11 +380,16 @@ function world(camera=p,g=c,feed=false,office=false){
  do{side=tx>ty;if(side){z=ty;ty+=uy;y+=sy}else{z=tx;tx+=ux;x+=sx}}while(open(x,y));
  depth[i]=depth[i+1]=z;
  let h=f/z,u=(side?p.x+dx*z:p.y+dy*z)%1,j=(x*3+y*7)%9;
- const sign=!office&&(y===0||y===14)&&(x===2||x===14)&&zoneAt(x,y===0?1:13)?.sign;
+ const region=!office&&zoneAt(x-(side?0:sx),y-(side?sy:0));
+ const sign=region&&((side&&[4,12,20].includes(x))||(!side&&[5,13].includes(y)))&&region.sign;
  const panel=sign||panels[office?officeMap[y][x]:map[y][x]];
  const tex=panel?panel.canvas:walls[j<2?j+1:0];
  if(panel&&((side&&dy>0)||(!side&&dx<0)))u=1-u;
  c.drawImage(tex,u*(tex.width-1)|0,0,1,tex.height,i,cy-h*(ceiling-eye),2,h*ceiling);
+ if(region&&!panel){
+  box(c,region.color,i,cy-.27*h,2,.046*h);
+  box(c,region.color+'88',i,cy-.205*h,2,.012*h)
+ }
  box(c,'rgba(1,5,7,'+Math.min(.98,office?.03+z*.065:.06+z*.117+(side?.14:0))+')',i,cy-h*(ceiling-eye),2,h*ceiling);
  }
  if(office)return;
@@ -437,33 +428,39 @@ function world(camera=p,g=c,feed=false,office=false){
  kikiArrow()
 }
 function floorPlan(){
- c.save();c.translate(185,130);box(c,'#081012f5',-33,-65,848,515);txt('THE KIKI   /   B1',0,-21,24);
- map.forEach((row,y)=>[...row].forEach((v,x)=>{if(v==='.')box(c,'#455356',x*24,y*24,24,24)}));
+ const cell=24;
+ c.save();c.translate(64,86);
+ box(c,'#081012fa',-24,-48,1072,565);
+ txt('THE KIKI    /    B1',12,-10,21,'#e2ece9');
+ map.forEach((row,y)=>[...row].forEach((v,x)=>{if(v==='.')box(c,'#34474c',x*cell,y*cell,cell,cell)}));
  zones.forEach((r,i)=>{
-  let x=r.x*24,y=r.y*24;
-  box(c,r.color+'44',x,y,72,72);txt(i+1,x+12,y+19,16,r.color,'center');
-  txt((i+1)+'  '+r.name,444,31+i*76,18,r.color);
-  txt(r.type,476,56+i*76,16,'#bed0d5')
+  const x=r.x*cell,y=r.y*cell,w=r.w*cell,h=r.h*cell;
+  box(c,r.color+'39',x,y,w,h);
+  if(i>=6)return;
+  box(c,'#0b171cdd',x+w/2-52,y+h/2-16,104,32);
+  txt(r.type,x+w/2,y+h/2+6,16,r.color,'center');
+  txt('CAM 0'+r.camNumber+'   /   '+r.type,636,51+i*60,16,r.color);txt(r.name,636,75+i*60,18)
  });
- drums.forEach(o=>box(c,'#73dfbd',o.x*24-5,o.y*24-5,10,10));
- if(!used)txt('❄',36,331,19,'#85eeff','center');
- txt('■ 드럼통  ·  시야 밖에서 E로 은신',444,341,16,'#73dfbd');
- if(!used)txt('❄ 물약  ·  달려도 '+potionSeconds+'초간 소모 없음',444,371,16,'#85eeff');
- txt('이동 중 화살표가 가까운 배터리로 안내합니다',0,428,16,'#c2cfca');
- drawHub(24,false);
- items.forEach(o=>dot(c,'#ffc74b',o.x*24,o.y*24,6));
- txt('● 배터리',0,397,17,'#ffc74b');txt('▶ 내 위치',310,397,17);
- c.translate(p.x*24,p.y*24);c.rotate(p.a);c.fillStyle='white';c.beginPath();c.moveTo(13,0);c.lineTo(-7,8);c.lineTo(-4,0);c.lineTo(-7,-8);c.fill();c.restore()
+ drawHub(cell,false);
+ drums.forEach(o=>box(c,'#73dfbd',o.x*cell-5,o.y*cell-5,10,10));
+ if(!used)txt('❄',potion.x*cell,potion.y*cell+6,21,'#85eeff','center');
+ items.forEach(o=>dot(c,'#ffca58',o.x*cell,o.y*cell,7));
+ txt('● 배터리',24,477,16,'#ffca58');txt('■ 드럼통',170,477,16,'#73dfbd');
+ if(!used)txt('❄ 동결 물약',314,477,16,'#85eeff');
+ txt('▶ 내 위치',494,477,16);
+ txt('E   아이템 사용 · 시야 밖에서 은신',636,426,16,'#bad1cb');
+ txt('이동 중 화살표를 따라 배터리를 찾으세요',636,458,16,'#bad1cb');
+ c.translate(p.x*cell,p.y*cell);c.rotate(p.a);c.fillStyle='white';c.beginPath();c.moveTo(13,0);c.lineTo(-7,8);c.lineTo(-4,0);c.lineTo(-7,-8);c.fill();c.restore()
 }
 const cams=[
- {x:1.25,y:5.5,a:0,name:'서쪽 복도'},
- {x:1.25,y:13.5,a:0,name:'남쪽 복도'},
- {x:5.3,y:4.25,a:Math.PI/2,name:'왼쪽 문 A'},
- {x:5.3,y:10.5,a:0,name:'남쪽 연결로'},
- {x:11.7,y:4.5,a:Math.PI,name:'북쪽 연결로'},
- {x:11.7,y:10.75,a:-Math.PI/2,name:'오른쪽 문 B'},
- {x:15.75,y:1.5,a:Math.PI,name:'북쪽 복도'},
- {x:15.75,y:9.5,a:Math.PI,name:'동쪽 복도'}
+ {x:1.3,y:1.3,a:.82,name:'무기창'},
+ {x:1.3,y:17.7,a:-.82,name:'헬만 팬클럽'},
+ {x:9.5,y:6.25,a:Math.PI/2,name:'왼쪽 문 A'},
+ {x:9.5,y:17.7,a:-.68,name:'남쪽 홀'},
+ {x:15.5,y:1.3,a:Math.PI-.68,name:'북쪽 홀'},
+ {x:15.5,y:12.75,a:-Math.PI/2,name:'오른쪽 문 B'},
+ {x:23.7,y:1.3,a:Math.PI-.82,name:'전산실'},
+ {x:23.7,y:17.7,a:Math.PI+.82,name:'회의실'}
 ];
 function camButton(i){return {x:216+182*(i%4),y:518+43*Math.floor(i/4),w:173,h:39}}
 const screenFeed=surface(W,H);
@@ -474,10 +471,11 @@ function selectCam(i){
 
 const officeFree=(x,y)=>officeMap[Math.floor(y)]?.[Math.floor(x)]==='.';
 for(let [i,r] of zones.entries()){
+ r.camNumber=1+cams.findIndex(cam=>zoneAt(cam.x,cam.y)===r);
  const g=r.sign=surface(384,576);
  g.drawImage(walls[0],0,0,384,576);
  box(g,'#10191e',18,192,348,170);box(g,r.color,18,192,348,8);
- txt('B1   /   0'+(i+1),192,238,24,r.color,'center',g);
+ txt('B1   /   CAM 0'+r.camNumber,192,238,24,r.color,'center',g);
  txt(r.name,192,285,i===3?23:32,'#eff5ed','center',g);
  txt(r.type,192,331,25,r.color,'center',g)
 }
@@ -507,7 +505,7 @@ for(const key of ['M','A','B','L']){
   for(let x=24;x<360;x+=42)rect('#d79836',x,528,23,18)
  }
 }
-const shiftLength=360, entrances=[{x:5.5,y:7.5},{x:11.5,y:7.5}];
+const shiftLength=360, entrances=[{x:9.5,y:9.5},{x:15.5,y:9.5}];
 let power,closed,attackSide,impact,nextRaid,blocks;
 function clockText(){
  const mins=Math.floor(roomTime+1e-8);
@@ -535,7 +533,7 @@ function toggleDoor(i){
 const randomBetween=(lo,hi)=>lo+Math.random()*(hi-lo);
 const pick=list=>list[Math.floor(Math.random()*list.length)];
 // Patrol targets are independent of camera numbering.
-const patrol=[[1,1],[3,5],[1,9],[3,13],[7,4],[9,10],[13,1],[15,5],[13,9],[15,13],[5,3],[11,11]]
+const patrol=[[2,2],[5,5],[3,9],[3,15],[9,4],[12,2],[12,16],[15,14],[20,3],[22,6],[21,9],[19,15],[22,16],[9,13],[15,5]]
  .map(([x,y])=>({x:x+.5,y:y+.5}));
 let plan,pattern,patternBag,followUp,holdUntil,nextStep,nextKnock;
 function roam(){
@@ -552,22 +550,22 @@ function beginRaid(){
   patternBag.splice(patternBag.indexOf(pattern),1);
   attackSide=Math.random()<.5?0:1
  }
- const side=attackSide,edge=side?11.5:5.5,other=side?5.5:11.5;
- const lane=Math.random()<.5?4.5:10.5;
+ const side=attackSide,edge=entrances[side].x,other=entrances[1-side].x;
+ const lane=Math.random()<.5?4.5:14.5;
  plan=[];nextStep=null;holdUntil=0;
  function via(x,y,speed,pause=0){plan.push({x,y,speed,pause})}
  if(pattern==='switch'){
   // Approach the other entrance, then cross the upper or lower passage.
-  via(other,7.5,3.6,randomBetween(.45,1.35));
+  via(other,hub.y,3.6,randomBetween(.45,1.35));
   via(other,lane,4.5);via(edge,lane,4.5)
  }else if(pattern==='stall'){
-  via(edge,lane===4.5?6.5:8.5,2.6,randomBetween(.8,2.4))
+  via(edge,lane<hub.y?8.5:10.5,2.6,randomBetween(.8,2.4))
  }else if(pattern==='flank'){
-  via(8.5,lane,3.1);via(edge,lane,3.4)
+  via(hub.x,lane,3.1);via(edge,lane,3.4)
  }else if(pattern==='return'){
-  via(edge,lane===4.5?5.5:9.5,3.7,randomBetween(.15,.7))
+  via(edge,lane<hub.y?7.5:11.5,3.7,randomBetween(.15,.7))
  }
- via(edge,7.5,pattern==='rush'||pattern==='stall'?4.6:3.2)
+ via(edge,hub.y,pattern==='rush'||pattern==='stall'?4.6:3.2)
 }
 function afterBlock(side,progress){
  roam();
@@ -750,7 +748,7 @@ function enterRoom(){
  selectCam(0);fx(240,920,.8)
 }
 // Reuse the hallway grid and camera positions. Only reveal a target in the live feed.
-const mini={x:948,y:177,cell:11};
+const mini={x:755,y:124,cell:15};
 function miniHit(x,y){
  return cams.findIndex(cam=>Math.hypot(x-mini.x-cam.x*mini.cell,y-mini.y-cam.y*mini.cell)<=16)
 }
@@ -785,11 +783,11 @@ function coverageMap(selected){
 }
 function cameraMap(){
  const {x,y,cell}=mini,cam=cams[channel],mint='#8ef4c7';
- box(c,'#455b57',936,125,211,295);
- box(c,'#071113',938,127,207,291);
- txt('B1  /  CCTV',950,155,16,mint);
- txt('0'+(channel+1),1132,155,16,mint,'right');
- box(c,'#314944',948,166,187,1);
+ box(c,'#354747',746,73,393,412);
+ box(c,'#071113',748,75,389,408);
+ txt('B1   /   CCTV',771,107,17,mint);
+ txt('CAM 0'+(channel+1),1116,107,17,mint,'right');
+ box(c,'#314944',770,117,344,1);
  c.save();c.translate(x,y);
  c.drawImage(coverageMap(channel).canvas,0,0);
  drawHub(cell,true);
@@ -808,10 +806,11 @@ function cameraMap(){
   }else{c.strokeStyle='#ff6655';c.lineWidth=2;c.beginPath();c.arc(cam.x*cell,cam.y*cell,12,0,Math.PI*2);c.stroke()}
  }
  c.restore();
- box(c,'#314944',948,351,187,1);
- box(c,blindColor,950,363,11,11);txt('사각지대',967,374,14,blindColor);
- box(c,'#4eaa8c',1049,363,11,11);txt('현재 시야',1066,374,14,mint);
- txt('번호 클릭으로 전환',950,400,14,'#b0c2c4')
+ box(c,'#314944',770,414,344,1);
+ box(c,blindColor,771,429,12,12);txt('사각지대',790,441,14,blindColor);
+ box(c,'#4eaa8c',888,429,12,12);txt('현재 시야',908,441,14,mint);
+ box(c,'#485b60',1006,429,12,12);txt('다른 채널',1026,441,14,'#bed0d3');
+ txt('지도에서 번호를 눌러 전환',943,469,14,'#a1b4b8','center')
 }
 view.addEventListener('click',e=>{
  if(mode!=='room'&&mode!=='office')return;
@@ -871,27 +870,14 @@ function controlRoom(dt){
  }
  if(refresh<=0){world(cams[channel],screenFeed,true);refresh=1/12}
  box(c,'#101617',0,0,W,H);
- for(let side of [0,1]){
- c.save();if(side){c.translate(W,0);c.scale(-1,1)}
- box(c,'#273133',0,67,151,471);box(c,'#080a0b',0,82,136,451);
- box(c,'#172124',0,94,121,435);
- for(let y=101;y<522;y+=22)box(c,'#0b1114',0,y,121,4);
- box(c,'#06090a',0,171,92,138);box(c,'#223436',0,178,85,124);
- for(let y=187;y<300;y+=18)box(c,'#11181a',0,y,85,5);
- glow(c,62,59,90,'#fa482536');box(c,'#ff6343',18,55,89,5);
- box(c,'#040708',142,302,32,68);dot(c,'#88382c',158,320,6);
- c.restore()
- }
- glow(c,W/2,330,560,'#438f82');
- box(c,'#090c0f',183,48,786,462);box(c,'#354141',193,58,766,442);
- box(c,'#050908',196,61,760,436);
+ box(c,'#354747',13,73,720,412);box(c,'#050908',15,75,716,408);
  c.save();c.filter='grayscale(1) contrast(1.22) brightness(1.35)';
- c.drawImage(screenFeed.canvas,224,81,704,396);c.restore();
- box(c,'#3bcaa622',224,81,704,396);
- for(let y=81;y<477;y+=4)box(c,'#0003',224,y,704,1);
- box(c,'#071210bb',238,96,241,37);
- txt('●',250,121,19,'#ff674f');txt('CAM 0'+(channel+1)+'  '+cams[channel].name,276,121,18);
- txt('REC  '+new Date(roomTime*1000).toISOString().slice(11,19),905,453,19,'#d2ffe9','right');
+ c.drawImage(screenFeed.canvas,21,81,704,396);c.restore();
+ box(c,'#3bcaa622',21,81,704,396);
+ for(let y=81;y<477;y+=4)box(c,'#0003',21,y,704,1);
+ box(c,'#071210bb',35,96,241,37);
+ txt('●',47,121,19,'#ff674f');txt('CAM 0'+(channel+1)+'  '+cams[channel].name,73,121,18);
+ txt('REC  '+new Date(roomTime*1000).toISOString().slice(11,19),702,453,19,'#d2ffe9','right');
  cameraMap();
  box(c,'#1e282a',0,510,W,138);box(c,'#3f494a',0,510,W,3);
  for(let i=0;i<cams.length;i++){
