@@ -34,7 +34,7 @@ h1 span{display:block;font:900 min(3.15vw,5vh)/1.35 'Malgun Gothic',sans-serif;l
 <nav><button id="go"><span id="label">근무 시작</span> ▶</button>
 <button id="load" hidden>이어하기</button><button id="restart" hidden>처음부터</button></nav>
 <div class="row"><button id="dev">제작자 모드 OFF</button><div id="chooser" hidden><button id="one">1 · 배터리 수집</button><button id="two">2 · CCTV 감시</button></div></div>
-<footer>WASD 이동　 마우스·← → 회전　 SHIFT 달리기　 F 손전등　 E 조사　 TAB 지도<span>THE KIKI　//　V.0.9</span></footer>
+<footer>WASD 이동　 마우스·← → 회전　 SHIFT 달리기　 F 손전등　 E 조사　 TAB 지도<span>THE KIKI　//　V.0.10</span></footer>
 </main>
 <script>
 'use strict';
@@ -456,17 +456,15 @@ function floorPlan(){
  c.translate(p.x*24,p.y*24);c.rotate(p.a);c.fillStyle='white';c.beginPath();c.moveTo(13,0);c.lineTo(-7,8);c.lineTo(-4,0);c.lineTo(-7,-8);c.fill();c.restore()
 }
 const cams=[
- {x:5.5,y:4.25,a:Math.PI/2,name:'왼쪽 문 A'},
- {x:15.75,y:1.5,a:Math.PI,name:'북쪽 복도'},
- {x:11.5,y:10.75,a:-Math.PI/2,name:'오른쪽 문 B'},
- {x:1.25,y:13.5,a:0,name:'남쪽 복도'},
- {x:11.7,y:4.5,a:Math.PI,name:'북쪽 연결로'},
- {x:5.3,y:10.5,a:0,name:'남쪽 연결로'},
  {x:1.25,y:5.5,a:0,name:'서쪽 복도'},
+ {x:1.25,y:13.5,a:0,name:'남쪽 복도'},
+ {x:5.3,y:4.25,a:Math.PI/2,name:'왼쪽 문 A'},
+ {x:5.3,y:10.5,a:0,name:'남쪽 연결로'},
+ {x:11.7,y:4.5,a:Math.PI,name:'북쪽 연결로'},
+ {x:11.7,y:10.75,a:-Math.PI/2,name:'오른쪽 문 B'},
+ {x:15.75,y:1.5,a:Math.PI,name:'북쪽 복도'},
  {x:15.75,y:9.5,a:Math.PI,name:'동쪽 복도'}
 ];
-// Keep Kiki's original patrol independent of extra cameras.
-const patrol=cams.slice(0,4);
 function camButton(i){return {x:216+182*(i%4),y:518+43*Math.floor(i/4),w:173,h:39}}
 const screenFeed=surface(W,H);
 let channel,roomTime,refresh,waypoint;
@@ -510,7 +508,7 @@ for(const key of ['M','A','B','L']){
  }
 }
 const shiftLength=360, entrances=[{x:5.5,y:7.5},{x:11.5,y:7.5}];
-let power,closed,attackSide,impact,countdown,nextRaid,blocks;
+let power,closed,attackSide,impact,nextRaid,blocks;
 function clockText(){
  const mins=Math.floor(roomTime+1e-8);
  return 'AM '+String(Math.floor(mins/60)||12).padStart(2,'0')+':'+String(mins%60).padStart(2,'0')
@@ -533,7 +531,71 @@ function toggleDoor(i){
  if(power<=0){notify('전력 소진 · 문 조작 불가');return}
  closed[i]=!closed[i];drawDoor(i);fx(closed[i]?150:65,closed[i]?38:185,.28,.3,'triangle')
 }
+const randomBetween=(lo,hi)=>lo+Math.random()*(hi-lo);
+const pick=list=>list[Math.floor(Math.random()*list.length)];
+// Patrol targets are independent of camera numbering.
+const patrol=[[1,1],[3,5],[1,9],[3,13],[7,4],[9,10],[13,1],[15,5],[13,9],[15,13],[5,3],[11,11]]
+ .map(([x,y])=>({x:x+.5,y:y+.5}));
+let plan,pattern,patternBag,followUp,holdUntil,nextStep,nextKnock;
+function roam(){
+ waypoint=pick(patrol.filter(o=>dist(o,m)>4));
+ nextStep=null
+}
+function beginRaid(){
+ const last=pattern;
+ if(followUp){
+  attackSide=followUp.side;followUp=null;pattern='return'
+ }else{
+  if(!patternBag.length)patternBag=['rush','stall','switch','flank','double'];
+  pattern=pick(patternBag.filter(k=>k!==last));
+  patternBag.splice(patternBag.indexOf(pattern),1);
+  attackSide=Math.random()<.5?0:1
+ }
+ const side=attackSide,edge=side?11.5:5.5,other=side?5.5:11.5;
+ const lane=Math.random()<.5?4.5:10.5;
+ plan=[];nextStep=null;holdUntil=0;
+ function via(x,y,speed,pause=0){plan.push({x,y,speed,pause})}
+ if(pattern==='switch'){
+  // Approach the other entrance, then cross the upper or lower passage.
+  via(other,7.5,3.6,randomBetween(.45,1.35));
+  via(other,lane,4.5);via(edge,lane,4.5)
+ }else if(pattern==='stall'){
+  via(edge,lane===4.5?6.5:8.5,2.6,randomBetween(.8,2.4))
+ }else if(pattern==='flank'){
+  via(8.5,lane,3.1);via(edge,lane,3.4)
+ }else if(pattern==='return'){
+  via(edge,lane===4.5?5.5:9.5,3.7,randomBetween(.15,.7))
+ }
+ via(edge,7.5,pattern==='rush'||pattern==='stall'?4.6:3.2)
+}
+function afterBlock(side,progress){
+ roam();
+ if(pattern==='double'){
+  followUp={side};nextRaid=roomTime+randomBetween(1.4,2.8)
+ }else{
+  const breakTime=pick([randomBetween(8,11),randomBetween(14,19),randomBetween(20,24)]);
+  nextRaid=roomTime+breakTime*(1-.34*progress)
+ }
+}
+function moveNight(dt,progress){
+ if(roomTime<holdUntil)return;
+ const raiding=attackSide>=0;
+ if(!raiding&&dist(m,waypoint)<.08)roam();
+ const target=raiding?plan[0]:waypoint;
+ // Finish each corridor tile before turning, including during feints.
+ if(!nextStep||dist(m,nextStep)<.001)nextStep=route(m,target);
+ const speed=raiding?target.speed*(1+.16*progress):1.4;
+ const fraction=Math.min(1,dt*speed/(dist(m,nextStep)||1));
+ m.x+=(nextStep.x-m.x)*fraction;m.y+=(nextStep.y-m.y)*fraction;
+ if(!raiding||dist(m,target)>.04)return;
+ plan.shift();nextStep=null;
+ if(plan.length){holdUntil=roomTime+target.pause;return}
+ const delay={rush:2.85,stall:4.6,switch:3.6,flank:4.1,double:3.8,return:3.1}[pattern];
+ impact=roomTime+Math.max(2.4,delay+randomBetween(-.25,.7)-.65*progress);
+ nextKnock=roomTime;drawDoor(attackSide);refresh=0
+}
 function initNight(){
+ patternBag=[];pattern=null;followUp=null;plan=[];holdUntil=nextKnock=0;roam();
  power=100;closed=[false,false];blocks=0;attackSide=-1;impact=null;nextRaid=12+Math.random()*5;
  drawDoor(0);drawDoor(1);refresh=0
 }
@@ -553,9 +615,7 @@ function advanceNight(dt){
   roomTime=shiftLength;menu('won');fx(440,880,1,.32);return
  }
  const progress=roomTime/shiftLength;
- if(attackSide<0&&roomTime>=nextRaid){
-  attackSide=Math.random()<.5?0:1;impact=null
- }
+ if(attackSide<0&&roomTime>=nextRaid)beginRaid();
  if(impact!==null){
   let left=impact-roomTime;
   if(left<=1e-8){
@@ -566,20 +626,14 @@ function advanceNight(dt){
    const side=attackSide;blocks++;fx(96,28,.45,.55,'triangle');
    notify((side?'오른쪽':'왼쪽')+' 방어 성공 · 문 열기 가능');
    attackSide=-1;impact=null;drawDoor(side);
-   waypoint=side?2:0;nextRaid=roomTime+12+Math.random()*6-6*progress
-  }else if(Math.ceil(left)!==countdown){
-   countdown=Math.ceil(left);fx(attackSide?285:155,52,.18,.4,'triangle')
+   afterBlock(side,progress)
+  }else if(roomTime>=nextKnock){
+   nextKnock=roomTime+pick([.32,.55,.9,1.25])+randomBetween(0,.15);
+   fx(attackSide?285:155,52,.18,.4,'triangle')
   }
   return
  }
- if(attackSide<0&&dist(m,patrol[waypoint])<.15)waypoint=(waypoint+1)%patrol.length;
- const target=attackSide<0?patrol[waypoint]:entrances[attackSide];
- const dest=route(m,target),speed=attackSide<0?1.15:2.3+progress*.8;
- let fraction=Math.min(1,dt*speed/(dist(m,dest)||1));
- m.x+=(dest.x-m.x)*fraction;m.y+=(dest.y-m.y)*fraction;
- if(attackSide>=0&&dist(m,target)<.12){
-  impact=roomTime+4.6-1.6*progress;countdown=-1;drawDoor(attackSide);refresh=0
- }
+ moveNight(dt,progress)
 }
 function nightHUD(){
  const watching=mode==='room',low=power<20,col=low?'#ff755e':'#91edce';
@@ -694,7 +748,7 @@ function officeView(dt){
 }
 function enterRoom(){
  mode='office';keys.clear();p={x:3.5,y:4.55,a:-Math.PI/2};step=0;
- roomTime=0;waypoint=0;initNight();stun=alertTime=0;near=null;
+ roomTime=0;initNight();stun=alertTime=0;near=null;
  selectCam(0);fx(240,920,.8)
 }
 // Reuse the hallway grid and camera positions. Only reveal a target in the live feed.
