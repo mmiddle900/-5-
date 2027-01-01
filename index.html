@@ -34,7 +34,7 @@ h1 span{display:block;font:900 min(3.15vw,5vh)/1.35 'Malgun Gothic',sans-serif;l
 <nav><button id="go"><span id="label">근무 시작</span> ▶</button>
 <button id="load" hidden>이어하기</button><button id="restart" hidden>처음부터</button></nav>
 <div class="row"><button id="dev">제작자 모드 OFF</button><div id="chooser" hidden><button id="one">1 · 배터리 수집</button><button id="two">2 · CCTV 감시</button></div></div>
-<footer>WASD 이동　 마우스·← → 회전　 SHIFT 달리기　 F 손전등　 E 조사　 TAB 지도<span>THE KIKI　//　V.0.10</span></footer>
+<footer>WASD 이동　 마우스·← → 회전　 SHIFT 달리기　 F 손전등　 E 조사　 TAB 지도<span>THE KIKI　//　V.0.10.1</span></footer>
 </main>
 <script>
 'use strict';
@@ -590,8 +590,7 @@ function moveNight(dt,progress){
  if(!raiding||dist(m,target)>.04)return;
  plan.shift();nextStep=null;
  if(plan.length){holdUntil=roomTime+target.pause;return}
- const delay={rush:2.85,stall:4.6,switch:3.6,flank:4.1,double:3.8,return:3.1}[pattern];
- impact=roomTime+Math.max(2.4,delay+randomBetween(-.25,.7)-.65*progress);
+ impact=roomTime+1;
  nextKnock=roomTime;drawDoor(attackSide);refresh=0
 }
 function initNight(){
