@@ -30,11 +30,11 @@ h1 span{display:block;font:900 min(3.15vw,5vh)/1.35 'Malgun Gothic',sans-serif;l
 <header><div><b>● REC</b> &nbsp; CAM 05</div><button id="sound">소리 ON</button></header>
 <small id="tag">야간 근무</small>
 <h1><span>승전비 카르텔에서의 5일밤</span>THE KIKI</h1>
-<p id="info">페이즈 1  ·  배터리 5개 모으기　→　페이즈 2  ·  CCTV 감시<br>달리면 들킵니다. 쫓기면 손전등으로 놈의 눈을 비추세요.</p>
+<p id="info">페이즈 1  ·  배터리 5개 모으기　→　감시실에서 오전 6시까지 생존<br>손전등으로 키키를 멈추세요. 감시실에서는 Q와 R로 문을 닫으세요.</p>
 <nav><button id="go"><span id="label">근무 시작</span> ▶</button>
 <button id="load" hidden>이어하기</button><button id="restart" hidden>처음부터</button></nav>
 <div class="row"><button id="dev">제작자 모드 OFF</button><div id="chooser" hidden><button id="one">1 · 배터리 수집</button><button id="two">2 · CCTV 감시</button></div></div>
-<footer>WASD 이동　 마우스·← → 회전　 SHIFT 달리기　 F 손전등　 E 조사　 TAB 지도<span>THE KIKI　//　V.0.7.2</span></footer>
+<footer>WASD 이동　 마우스·← → 회전　 SHIFT 달리기　 F 손전등　 E 조사　 TAB 지도<span>THE KIKI　//　V.0.8</span></footer>
 </main>
 <script>
 'use strict';
@@ -243,6 +243,10 @@ function menu(state){
  resumeMode=mode;mode=state;keys.clear();document.exitPointerLock?.();$('panel').hidden=false;
  $('tag').textContent=state==='lost'?'●　신호 두절':'Ⅱ　일시 정지';
  $('info').innerHTML=(state==='lost'?'고양이에게 붙잡혔습니다.':!items.length?'감시실에서 모니터 앞에 서서 E를 누르세요.':'TAB을 누르고 있으면 배터리 위치가 보입니다.')+'<br>배터리 '+(5-items.length)+'/5　·　근무 시간 '+Math.floor(t)+'초';
+ if(!items.length){
+  if(state==='won')$('tag').textContent='AM 06:00   /   근무 완료';
+  $('info').innerHTML=(state==='won'?'아침 6시까지 생존했습니다!':state==='lost'?'키키가 '+(attackSide?'오른쪽':'왼쪽')+' 문으로 들어왔습니다.':'오전 6시까지 생존하세요. Q 왼쪽 문 · R 오른쪽 문 · E 모니터')+'<br>'+clockText()+'　·　방어 '+blocks+'회　·　남은 전력 '+Math.ceil(power-1e-8)+'%'
+ }
  $('label').textContent=state==='paused'?'계속하기':'처음부터';
  $('restart').hidden=state!=='paused';
  showSave()
@@ -265,7 +269,7 @@ function start(which){
    notify('체크포인트에서 재개')
   }else if(which==='skip'){practice=true;items=[];enterRoom()}
  }
- if(walking())lock();fx(180,40,.45)
+ last=performance.now();if(walking())lock();fx(180,40,.45)
 }
 $('go').onclick=()=>start(mode==='paused'?'resume':'new');
 $('restart').onclick=()=>start('new');
@@ -277,7 +281,7 @@ $('dev').onclick=()=>{
 $('one').onclick=()=>start('test');$('two').onclick=()=>start('skip');
 view.onclick=()=>{if(walking())lock()};
 document.onmousemove=e=>{if(walking()&&(document.pointerLockElement||e.buttons))p.a+=e.movementX*.0026};
-document.onpointerlockchange=()=>{if(!document.pointerLockElement&&walking())menu('paused')};
+document.onpointerlockchange=()=>{if(!document.pointerLockElement&&walking()&&!(mode==='office'&&power===0))menu('paused')};
 onblur=()=>{if(walking()||mode==='room')menu('paused')};
 onkeyup=e=>keys.delete(e.code);
 onkeydown=e=>{
@@ -290,6 +294,7 @@ onkeydown=e=>{
   if(e.code==='BracketLeft'&&mode!=='play')start('test');
   return
  }
+ if((mode==='room'||mode==='office')&&['KeyQ','KeyR'].includes(e.code)){toggleDoor(Number(e.code==='KeyR'));return}
  if(mode==='room'){
   if(/^Digit[1-4]$/.test(e.code))selectCam(Number(e.code.slice(-1))-1);
   if(e.code==='KeyE'){mode='office';keys.clear();lock()}
@@ -297,7 +302,7 @@ onkeydown=e=>{
  }
  keys.add(e.code);
  if(mode==='office'){
-  if(e.code==='KeyE'&&atConsole()){mode='room';keys.clear();document.exitPointerLock?.();fx(720,420,.15)}
+  if(e.code==='KeyE'&&atConsole()&&power>0){mode='room';keys.clear();document.exitPointerLock?.();fx(720,420,.15)}
   return
  }
  if(hiddenIn){
@@ -451,9 +456,9 @@ function floorPlan(){
  c.translate(p.x*24,p.y*24);c.rotate(p.a);c.fillStyle='white';c.beginPath();c.moveTo(13,0);c.lineTo(-7,8);c.lineTo(-4,0);c.lineTo(-7,-8);c.fill();c.restore()
 }
 const cams=[
- {x:1.25,y:5.5,a:0,name:'서쪽 복도'},
+ {x:5.5,y:4.25,a:Math.PI/2,name:'왼쪽 문 A'},
  {x:15.75,y:1.5,a:Math.PI,name:'북쪽 복도'},
- {x:15.75,y:9.5,a:Math.PI,name:'동쪽 복도'},
+ {x:11.5,y:10.75,a:-Math.PI/2,name:'오른쪽 문 B'},
  {x:1.25,y:13.5,a:0,name:'남쪽 복도'}
 ];
 const screenFeed=surface(W,H);
@@ -495,6 +500,101 @@ for(const key of ['M','A','B','L']){
   txt('DOOR '+key,192,299,42,'#d0c4a2','center',g);
   rect('#ff5039',92,90,200,11);glow(g,192,94,145,'#ff35165a');
   for(let x=24;x<360;x+=42)rect('#d79836',x,528,23,18)
+ }
+}
+const shiftLength=360, entrances=[{x:5.5,y:7.5},{x:11.5,y:7.5}];
+let power,closed,attackSide,impact,countdown,nextRaid,blocks;
+function clockText(){
+ const mins=Math.floor(roomTime+1e-8);
+ return 'AM '+String(Math.floor(mins/60)||12).padStart(2,'0')+':'+String(mins%60).padStart(2,'0')
+}
+function drawDoor(i){
+ const key=i?'B':'A',g=panels[key],shut=closed[i];
+ box(g,'#090f12',24,121,336,455);
+ if(shut){
+  for(let y=124;y<574;y+=30){box(g,'#142224',24,y,336,6);box(g,'#505955',24,y+6,336,2)}
+  for(let x=24;x<360;x+=42)box(g,'#d79836',x,528,23,18)
+ }else{
+  box(g,'#162023',64,180,256,396);box(g,'#050a0d',85,215,214,361);
+  if(attackSide===i&&impact!==null)g.drawImage(beast.canvas,43,252,298,298)
+ }
+ const col=shut?'#ffbc63':'#8ceacc';
+ box(g,'#0c1519',47,126,290,78);txt(key+(shut?'  닫힘':'  열림'),192,180,40,col,'center',g);
+ box(g,col,92,90,200,11)
+}
+function toggleDoor(i){
+ if(power<=0){notify('전력 소진 · 문 조작 불가');return}
+ closed[i]=!closed[i];drawDoor(i);fx(closed[i]?150:65,closed[i]?38:185,.28,.3,'triangle')
+}
+function initNight(){
+ power=100;closed=[false,false];blocks=0;attackSide=-1;impact=null;nextRaid=12+Math.random()*5;
+ drawDoor(0);drawDoor(1);refresh=0
+}
+function advanceNight(dt){
+ dt=Math.min(dt,shiftLength-roomTime);
+ const rate=(mode==='room' ? 0.1 : 0)+.2*(Number(closed[0])+Number(closed[1]));
+ roomTime+=dt;t+=dt;
+ if(power>0){
+  power-=rate*dt;
+  if(power<1e-8){
+   power=0;closed.fill(false);drawDoor(0);drawDoor(1);
+   if(mode==='room'){mode='office';keys.clear()}
+   fx(220,28,.9);notify('전력 소진 · CCTV와 문 정지')
+  }
+ }
+ if(roomTime>=shiftLength-1e-8){
+  roomTime=shiftLength;menu('won');fx(440,880,1,.32);return
+ }
+ const progress=roomTime/shiftLength;
+ if(attackSide<0&&roomTime>=nextRaid){
+  attackSide=Math.random()<.5?0:1;impact=null
+ }
+ if(impact!==null){
+  let left=impact-roomTime;
+  if(left<=1e-8){
+   if(!closed[attackSide]){
+    mode='caught';flash=.68;keys.clear();document.exitPointerLock?.();
+    fx(145,32,.7,.65,'sawtooth');fx(780,80,.5,.21,'square');return
+   }
+   const side=attackSide;blocks++;fx(96,28,.45,.55,'triangle');
+   notify((side?'오른쪽':'왼쪽')+' 방어 성공 · 문 열기 가능');
+   attackSide=-1;impact=null;drawDoor(side);
+   waypoint=side?2:0;nextRaid=roomTime+12+Math.random()*6-6*progress
+  }else if(Math.ceil(left)!==countdown){
+   countdown=Math.ceil(left);fx(attackSide?285:155,52,.18,.4,'triangle')
+  }
+  return
+ }
+ if(attackSide<0&&dist(m,cams[waypoint])<.15)waypoint=(waypoint+1)%cams.length;
+ const target=attackSide<0?cams[waypoint]:entrances[attackSide];
+ const dest=route(m,target),speed=attackSide<0?1.15:2.3+progress*.8;
+ let fraction=Math.min(1,dt*speed/(dist(m,dest)||1));
+ m.x+=(dest.x-m.x)*fraction;m.y+=(dest.y-m.y)*fraction;
+ if(attackSide>=0&&dist(m,target)<.12){
+  impact=roomTime+4.6-1.6*progress;countdown=-1;drawDoor(attackSide);refresh=0
+ }
+}
+function nightHUD(){
+ const watching=mode==='room',low=power<20,col=low?'#ff755e':'#91edce';
+ box(c,'#081115f5',0,0,W,48);
+ txt(clockText(),24,32,25,'#fff1cf');
+ txt('06:00 생존   /   난이도 2.5/5',191,31,16,'#a0b7bb');
+ txt(watching?'CCTV  ·  1% / 10초':power?'감시실  ·  CCTV 대기':'전력 소진',575,31,17,col,'center');
+ txt('전력  '+Math.ceil(power-1e-8)+'%',931,32,21,col,'right');
+ box(c,'#324143',953,18,168,13);box(c,col,953,18,1.68*power,13);
+ for(let i=0;i<2;i++){
+  const x=i?960:16,shut=closed[i],hot=impact!==null&&attackSide===i;
+  const ink=hot&&!shut?'#ff6856':shut?'#ffc269':'#99e9cd';
+  box(c,ink,x,528,176,76);box(c,'#0b1418',x+2,530,172,72);
+  txt((i?'[R] 오른쪽':'[Q] 왼쪽')+(shut?' 닫힘':' 열림'),x+88,558,17,ink,'center');
+  txt(!power?'전력 없음':shut?'−1% / 5초':'닫기',x+88,586,15,ink,'center')
+ }
+ if(attackSide>=0&&(watching||impact!==null)){
+  const side=attackSide?'오른쪽 B':'왼쪽 A';
+  const msg=impact===null?side+' 접근 중  ·  CAM 0'+(attackSide?3:1):
+   side+'  ·  '+(closed[attackSide]?'닫힘 유지':'문을 닫으세요')+'  '+Math.max(0,impact-roomTime).toFixed(1)+'초';
+  box(c,'#230d10f5',340,464,472,42);
+  txt(msg,576,492,20,closed[attackSide]?'#ffc271':'#ff826e','center')
  }
 }
 function atConsole(){return p.y<2.95&&Math.abs(p.x-3.5)<1.12&&Math.sin(p.a)<-.48}
@@ -546,15 +646,15 @@ function drawDesk(){
 function officeView(dt){
  moveOffice(dt);world(p,c,false,true);drawDesk();
  glow(c,576,325,520,'#7ae6ce0c');
- box(c,'#080f12db',26,24,274,73);
- txt('PHASE 02   /   감시실',44,55,20,'#97f0ce');txt('배터리  5 / 5    ·    CCTV',44,82,16);
- txt('P  일시 정지',1115,55,17,'#eee','right');dot(c,'#eee',576,324,2);
- box(c,'#040a0dd9',331,551,490,50);
- txt(atConsole()?'[ E ]  CCTV 감시 시작':'모니터 앞까지 이동하세요  ·  WASD',576,583,19,'#b4f7db','center')
+ dot(c,'#eee',576,324,2);
+ box(c,'#040a0dd9',280,551,592,50);
+ txt(!power?'전력 소진  ·  문과 CCTV 작동 불가':atConsole()?'[ E ]  CCTV 보기  ·  10초당 1% 소모':'모니터 앞으로 이동  ·  WASD    /    E  CCTV',576,583,18,'#b4f7db','center');
+ txt('닫힌 문 하나당 5초에 1% 소모    ·    P  일시 정지',576,627,16,'#cfdadb','center')
+
 }
 function enterRoom(){
  mode='office';keys.clear();p={x:3.5,y:4.55,a:-Math.PI/2};step=0;
- roomTime=0;waypoint=0;stun=alertTime=0;near=null;
+ roomTime=0;waypoint=0;initNight();stun=alertTime=0;near=null;
  selectCam(0);fx(240,920,.8)
 }
 // Reuse the hallway grid and camera positions. Only reveal a target in the live feed.
@@ -603,24 +703,29 @@ function cameraMap(){
  txt('번호 클릭으로 전환',950,400,14,'#b0c2c4')
 }
 view.addEventListener('click',e=>{
- if(mode!=='room')return;
+ if(mode!=='room'&&mode!=='office')return;
  let x=e.offsetX*W/view.clientWidth,y=e.offsetY*H/view.clientHeight;
+ if(!document.pointerLockElement&&y>=528&&y<=604){
+  if(x>=16&&x<=192)return toggleDoor(0);
+  if(x>=960&&x<=1136)return toggleDoor(1)
+ }
+ if(mode!=='room')return;
  const hit=miniHit(x,y);
  if(hit>=0){selectCam(hit);return}
  if(y>=524&&y<=582&&x>=212&&x<940)selectCam(Math.floor((x-212)/182))
 });
 function controlRoom(dt){
- roomTime+=dt;t+=dt;refresh-=dt;
- // The same pursuer patrols the corridors without targeting the control room.
- if(dist(m,cams[waypoint])<.15)waypoint=(waypoint+1)%cams.length;
- let dest=route(m,cams[waypoint]),fraction=Math.min(1,dt*1.15/(dist(m,dest)||1));
- m.x+=(dest.x-m.x)*fraction;m.y+=(dest.y-m.y)*fraction;
- if(refresh<=0){world(cams[channel],screenFeed,true);refresh=1/12;
-  panels.M.drawImage(screenFeed.canvas,12,189,360,202);
-  box(panels.M,'#45e6bf30',12,189,360,202);
-  txt('● CAM 0'+(channel+1),25,219,18,'#a3ffd7','left',panels.M)
+ for(let remaining=dt;remaining>1e-10;remaining-=.05){
+  advanceNight(Math.min(.05,remaining));
+  if(mode!=='office'&&mode!=='room')return
  }
- if(mode==='office'){officeView(dt);return}
+ refresh-=dt;
+ if(mode==='office'){
+  box(panels.M,'#071113',12,189,360,202);
+  txt(power?'CCTV  /  STANDBY':'OFFLINE',192,300,27,power?'#90debd':'#ef735d','center',panels.M);
+  officeView(Math.min(dt,.05));nightHUD();return
+ }
+ if(refresh<=0){world(cams[channel],screenFeed,true);refresh=1/12}
  box(c,'#101617',0,0,W,H);
  for(let side of [0,1]){
  c.save();if(side){c.translate(W,0);c.scale(-1,1)}
@@ -642,10 +747,8 @@ function controlRoom(dt){
  for(let y=81;y<477;y+=4)box(c,'#0003',224,y,704,1);
  box(c,'#071210bb',238,96,241,37);
  txt('●',250,121,19,'#ff674f');txt('CAM 0'+(channel+1)+'  '+cams[channel].name,276,121,18);
- txt(new Date(roomTime*1000).toISOString().slice(11,19),905,453,19,'#d2ffe9','right');
+ txt('REC  '+new Date(roomTime*1000).toISOString().slice(11,19),905,453,19,'#d2ffe9','right');
  cameraMap();
- txt('B1   /   감시실',205,34,21);txt('배터리  5 / 5',814,34,17,'#9ce2bd','right');
- for(let i=0;i<5;i++)box(c,'#88e9ba',832+22*i,18,15,17);
  box(c,'#1e282a',0,510,W,138);box(c,'#3f494a',0,510,W,3);
  for(let i=0;i<4;i++){
  let x=216+182*i;
@@ -653,19 +756,19 @@ function controlRoom(dt){
  box(c,i===channel?'#98e2c3':'#354044',x+3,532,167,43);
  txt((i+1)+'  '+cams[i].name,x+86,560,17,i===channel?'#0e2020':'#d4dfdb','center')
  }
- txt('1–4  카메라 전환       P  일시 정지       E  감시실로',576,620,17,'#b0c2c4','center');
+ txt('1–4  카메라 전환       P  일시 정지       E  감시실로',576,620,17,'#b0c2c4','center');nightHUD();
  
 }
 let last=performance.now();
 function frame(now){
- let dt=Math.min(.05,(now-last)/1000);last=now;
+ let elapsed=Math.max(0,(now-last)/1000),dt=Math.min(.05,elapsed);last=now;
  if(mode==='play'){update(dt);world()}
- else if(mode==='room'||mode==='office')controlRoom(dt);
+ else if(mode==='room'||mode==='office')controlRoom(elapsed);
  else if(mode==='caught'){flash-=dt;box(c,'#75190f',0,0,W,H);let scale=2.55-flash*.75;c.drawImage(photo,W/2-340*scale+Math.random()*20,H/2-271*scale,720*scale,706*scale);if(flash<=0)menu('lost')}
  else{c.drawImage(art.canvas,0,0);c.drawImage(beast.canvas,583,73+4*Math.sin(now*.002),494,494)}
  if(walking()||mode==='room'){
   if(noticeTime>0){noticeTime-=dt;box(c,'#08120edb',396,85,360,39);txt(notice,576,111,17,'#97efc8','center')}
-  if(creator||practice){
+  if((creator||practice)&&mode==='play'){
    box(c,'#050809e0',363,5,426,31);
    txt((creator?'제작자  [ 이전   ] 다음':'연습')+(practice?'   ·   저장 안 함':''),576,26,15,'#ffce80','center')
   }
