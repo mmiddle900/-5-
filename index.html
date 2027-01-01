@@ -34,7 +34,7 @@ h1 span{display:block;font:900 min(3.15vw,5vh)/1.35 'Malgun Gothic',sans-serif;l
 <nav><button id="go"><span id="label">근무 시작</span> ▶</button>
 <button id="load" hidden>이어하기</button><button id="restart" hidden>처음부터</button></nav>
 <div class="row"><button id="dev">제작자 모드 OFF</button><div id="chooser" hidden><button id="one">1 · 배터리 수집</button><button id="two">2 · CCTV 감시</button></div></div>
-<footer>WASD 이동　 마우스·← → 회전　 SHIFT 달리기　 F 손전등　 E 조사　 TAB 지도<span>THE KIKI　//　V.0.12</span></footer>
+<footer>WASD 이동　 마우스·← → 회전　 SHIFT 달리기　 F 손전등　 E 조사　 TAB 지도<span>THE KIKI　//　V.0.13</span></footer>
 </main>
 <script>
 'use strict';
@@ -84,23 +84,32 @@ txt('ϟ',80,103,42,'#ffce40','center',battery);
 txt('−',80,135,26,'#31280e','center',battery);
 const cols=25,rows=19;
 const officeMap=['###M###','#.....#','#.....#','A.....B','#.....#','#.....#','#LL#LL#'];
-const hub={x:12.5,y:9.5,r:2.5};
+const hub={x:12.5,y:15.5,r:2.5};
 const zones=[
- {x:1,y:1,w:6,h:7,name:'케프링필드',type:'무기창',color:'#edab6f'},
- {x:18,y:1,w:6,h:7,name:'다용토 멀티 채팅방',type:'전산실',color:'#76d1ee'},
- {x:1,y:11,w:6,h:7,name:'헬만 팬클럽',type:'동아리 모임',color:'#d7a3fc'},
- {x:18,y:11,w:6,h:7,name:'상임상원의원 의석회의실 방',type:'회의실',color:'#f7d57c'},
- {x:8,y:1,w:9,h:5,name:'북쪽 홀',type:'방송 무대',color:'#91d8b0'},
- {x:8,y:13,w:9,h:5,name:'남쪽 홀',type:'대기 로비',color:'#90baff'},
- {x:8,y:6,w:2,h:7,name:'왼쪽 문 A',type:'서쪽 통로',color:'#b5c9c6'},
- {x:15,y:6,w:2,h:7,name:'오른쪽 문 B',type:'동쪽 통로',color:'#b5c9c6'}
+ {x:1,y:1,w:5,h:5,name:'케프링필드',type:'무기창',color:'#edab6f'},
+ {x:19,y:2,w:5,h:5,name:'다용토 멀티 채팅방',type:'전산실',color:'#76d1ee'},
+ {x:1,y:10,w:6,h:7,name:'헬만 팬클럽',type:'동아리 모임',color:'#d7a3fc'},
+ {x:19,y:11,w:5,h:5,name:'상임상원의원 의석회의실 방',type:'회의실',color:'#f7d57c'},
+ {x:9,y:1,w:7,h:4,name:'북쪽 홀',type:'방송 무대',color:'#91d8b0'},
+ {x:9,y:7,w:7,h:4,name:'중앙 로비',type:'대기 로비',color:'#90baff'},
+ {x:9,y:11,w:1,h:5,name:'왼쪽 문 A',type:'서쪽 통로',color:'#b5c9c6'},
+ {x:15,y:11,w:1,h:5,name:'오른쪽 문 B',type:'동쪽 통로',color:'#b5c9c6'}
 ];
 const zoneAt=(x,y)=>zones.find(r=>x>=r.x&&x<r.x+r.w&&y>=r.y&&y<r.y+r.h);
+// Each link is a straight run between junctions. The two wings loop
+// through the stage and lobby, then narrow to one approach per door.
+const corridors=[
+ [6,3,8,3],[7,3,7,8],[3,6,3,8],[3,8,8,8],[5,8,5,9],
+ [11,5,12,6],[16,2,17,2],[17,2,17,9],[18,4,18,4],
+ [16,9,21,9],[21,7,21,10],[7,12,8,12],[16,11,18,11]
+];
 const map=Array.from({length:rows},(_,y)=>Array.from({length:cols},(_,x)=>{
- if(zoneAt(x,y))return '.';
- if((x===7||x===17)&&[3,4,14,15].includes(y))return '.';
- if([3,4,20,21].includes(x)&&y>=8&&y<=10)return '.';
- if(x>=10&&x<=14&&y>=7&&y<=11)return y===9&&x===10?'A':y===9&&x===14?'B':'H';
+ if(zoneAt(x,y)||corridors.some(([l,t,r,b])=>x>=l&&x<=r&&y>=t&&y<=b))return '.';
+ const dx=x+.5-hub.x,dy=y+.5-hub.y;
+ if(Math.abs(dx)<hub.r&&Math.abs(dy)<hub.r){
+  if(!dy&&Math.abs(dx)===hub.r-.5)return dx<0?'A':'B';
+  return 'H'
+ }
  return '#'
 }).join(''));
 function drawHub(cell,inside){
@@ -110,9 +119,9 @@ function drawHub(cell,inside){
  box(c,'#32291d',3-r,3-r,2*r-6,2*r-6);
  for(const side of [-1,1]){
   box(c,'#ffcc75',side*(r-2)-2,-cell/2,4,cell);
-  if(!inside)txt(side<0?'A':'B',side*(r-15),5,14,'#ffe0a4','center')
+  txt(side<0?'A':'B',side*(r-(inside?9:15)),inside?2:5,inside?11:14,'#ffe0a4','center')
  }
- txt('감시실',0,inside?9:6,inside?12:18,'#ffe0a4','center');
+ txt('감시실',0,inside?21:6,inside?12:18,'#ffe0a4','center');
  if(inside){
   const px=(p.x-officeMap[0].length/2)*cell,py=(p.y-officeMap.length/2)*cell;
   dot(c,'#fff',px,py,3.5);
@@ -120,7 +129,7 @@ function drawHub(cell,inside){
  }
  c.restore()
 }
-const drums=[[1,6],[23,6],[1,12],[23,12],[9,2],[15,16]].map(([x,y])=>({x:x+.5,y:y+.5,kind:'drum'}));
+const drums=[[1,5],[23,6],[1,11],[23,15],[9,4],[14,10]].map(([x,y])=>({x:x+.5,y:y+.5,kind:'drum'}));
 const potionSeconds=5;
 const potion={x:2.5,y:16.5,kind:'potion'};
 let hiddenIn=null,used=false,frozen=0,moved=false,guidance;
@@ -197,9 +206,9 @@ function fx(hz,end,len,vol=.3,type='sine'){
 }
 $('sound').onclick=()=>{sound=!sound;audio();$('sound').textContent=sound?'소리 ON':'소리 OFF';fx(500,400,.1)};
 function reset(){
- p={x:1.7,y:1.5,a:0};m={x:22.5,y:16.5};
+ p={x:1.7,y:1.5,a:0};m={x:22.5,y:14.5};
  hiddenIn=guidance=null;used=moved=false;frozen=0;
- items=[[5,2],[5,16],[12,2],[19,2],[19,16]].map(([x,y],id)=>({id,x:x+.5,y:y+.5}));
+ items=[[5,2],[5,15],[14,4],[19,3],[20,14]].map(([x,y],id)=>({id,x:x+.5,y:y+.5}));
  charge=energy=100;light=true;t=beat=alertTime=step=stun=cool=flash=0;goal=null;seen=false;near=null
 }
 const saveKey='dead-air.mm900.05.checkpoint.v1';
@@ -381,7 +390,7 @@ function world(camera=p,g=c,feed=false,office=false){
  depth[i]=depth[i+1]=z;
  let h=f/z,u=(side?p.x+dx*z:p.y+dy*z)%1,j=(x*3+y*7)%9;
  const region=!office&&zoneAt(x-(side?0:sx),y-(side?sy:0));
- const sign=region&&((side&&[4,12,20].includes(x))||(!side&&[5,13].includes(y)))&&region.sign;
+ const sign=region&&(side?x===Math.floor(region.x+region.w/2):y===Math.floor(region.y+region.h/2))&&region.sign;
  const panel=sign||panels[office?officeMap[y][x]:map[y][x]];
  const tex=panel?panel.canvas:walls[j<2?j+1:0];
  if(panel&&((side&&dy>0)||(!side&&dx<0)))u=1-u;
@@ -453,14 +462,14 @@ function floorPlan(){
  c.translate(p.x*cell,p.y*cell);c.rotate(p.a);c.fillStyle='white';c.beginPath();c.moveTo(13,0);c.lineTo(-7,8);c.lineTo(-4,0);c.lineTo(-7,-8);c.fill();c.restore()
 }
 const cams=[
- {x:1.3,y:1.3,a:.82,name:'무기창'},
- {x:1.3,y:17.7,a:-.82,name:'헬만 팬클럽'},
- {x:9.5,y:6.25,a:Math.PI/2,name:'왼쪽 문 A'},
- {x:9.5,y:17.7,a:-.68,name:'남쪽 홀'},
- {x:15.5,y:1.3,a:Math.PI-.68,name:'북쪽 홀'},
- {x:15.5,y:12.75,a:-Math.PI/2,name:'오른쪽 문 B'},
- {x:23.7,y:1.3,a:Math.PI-.82,name:'전산실'},
- {x:23.7,y:17.7,a:Math.PI+.82,name:'회의실'}
+ {x:1.3,y:1.3,a:Math.PI/4,name:'무기창'},
+ {x:1.3,y:16.7,a:-.82,name:'헬만 팬클럽'},
+ {x:9.5,y:11.2,a:Math.PI/2,name:'왼쪽 문 A'},
+ {x:9.7,y:7.3,a:.55,name:'중앙 로비'},
+ {x:15.4,y:1.3,a:Math.PI-.56,name:'북쪽 홀'},
+ {x:15.5,y:11.2,a:Math.PI/2,name:'오른쪽 문 B'},
+ {x:23.7,y:2.3,a:Math.PI-.78,name:'전산실'},
+ {x:23.7,y:15.7,a:Math.PI+.78,name:'회의실'}
 ];
 function camButton(i){return {x:216+182*(i%4),y:518+43*Math.floor(i/4),w:173,h:39}}
 const screenFeed=surface(W,H);
@@ -505,7 +514,7 @@ for(const key of ['M','A','B','L']){
   for(let x=24;x<360;x+=42)rect('#d79836',x,528,23,18)
  }
 }
-const shiftLength=360, entrances=[{x:9.5,y:9.5},{x:15.5,y:9.5}];
+const shiftLength=360, entrances=[-1,1].map(dir=>({x:hub.x+dir*(hub.r+.5),y:hub.y}));
 let power,closed,attackSide,impact,nextRaid,blocks;
 function clockText(){
  const mins=Math.floor(roomTime+1e-8);
@@ -533,7 +542,7 @@ function toggleDoor(i){
 const randomBetween=(lo,hi)=>lo+Math.random()*(hi-lo);
 const pick=list=>list[Math.floor(Math.random()*list.length)];
 // Patrol targets are independent of camera numbering.
-const patrol=[[2,2],[5,5],[3,9],[3,15],[9,4],[12,2],[12,16],[15,14],[20,3],[22,6],[21,9],[19,15],[22,16],[9,13],[15,5]]
+const patrol=[[2,2],[5,4],[3,8],[3,15],[7,6],[11,2],[15,3],[13,8],[17,4],[22,6],[21,9],[19,12],[22,14],[8,12],[16,11]]
  .map(([x,y])=>({x:x+.5,y:y+.5}));
 let plan,pattern,patternBag,followUp,holdUntil,nextStep,nextKnock;
 function roam(){
@@ -551,19 +560,21 @@ function beginRaid(){
   attackSide=Math.random()<.5?0:1
  }
  const side=attackSide,edge=entrances[side].x,other=entrances[1-side].x;
- const lane=Math.random()<.5?4.5:14.5;
+ const junction=side?11.5:12.5;
  plan=[];nextStep=null;holdUntil=0;
  function via(x,y,speed,pause=0){plan.push({x,y,speed,pause})}
  if(pattern==='switch'){
-  // Approach the other entrance, then cross the upper or lower passage.
+  // A feint has to retrace the entry corridor before crossing the lobby.
   via(other,hub.y,3.6,randomBetween(.45,1.35));
-  via(other,lane,4.5);via(edge,lane,4.5)
+  via(other,9.5,4.5);via(edge,9.5,4.5)
  }else if(pattern==='stall'){
-  via(edge,lane<hub.y?8.5:10.5,2.6,randomBetween(.8,2.4))
+  via(edge,randomBetween(13.2,14.4),2.6,randomBetween(.8,2.4))
  }else if(pattern==='flank'){
-  via(hub.x,lane,3.1);via(edge,lane,3.4)
+  // Reach the lower junction through a side room, bypassing the lobby.
+  via(side?21.5:5.5,side?11.5:12.5,3.7);
+  via(edge,junction,3.4)
  }else if(pattern==='return'){
-  via(edge,lane<hub.y?7.5:11.5,3.7,randomBetween(.15,.7))
+  via(edge,randomBetween(12.5,13.5),3.7,randomBetween(.15,.7))
  }
  via(edge,hub.y,pattern==='rush'||pattern==='stall'?4.6:3.2)
 }
