@@ -31,7 +31,7 @@ h1{font-size:min(13vw,19vh)}p{margin-bottom:2vh}
 <nav><button id="go"><span id="label">근무 시작</span> ▶</button>
 <button id="load" hidden>이어하기</button><button id="restart" hidden>처음부터</button></nav>
 <div class="row"><button id="dev">제작자 모드 OFF</button><div id="chooser" hidden><button id="one">1 · 배터리 수집</button><button id="two">2 · CCTV 감시</button></div></div>
-<footer>WASD 이동　 마우스·← → 회전　 SHIFT 달리기　 F 손전등　 E 조사　 TAB 지도<span>CH 05　//　V.0.4</span></footer>
+<footer>WASD 이동　 마우스·← → 회전　 SHIFT 달리기　 F 손전등　 E 조사　 TAB 지도<span>CH 05　//　V.0.5</span></footer>
 </main>
 <script>
 'use strict';
@@ -405,9 +405,55 @@ function enterRoom(){
  roomTime=0;waypoint=0;stun=alertTime=0;near=null;
  selectCam(0);fx(240,920,.8)
 }
+// Reuse the hallway grid and camera positions. Only reveal a target in the live feed.
+const mini={x:948,y:177,cell:11};
+function miniHit(x,y){
+ return cams.findIndex(cam=>Math.hypot(x-mini.x-cam.x*mini.cell,y-mini.y-cam.y*mini.cell)<=16)
+}
+function onCamera(cam,target){
+ const dx=target.x-cam.x,dy=target.y-cam.y,a=Math.cos(cam.a),b=Math.sin(cam.a);
+ const forward=dx*a+dy*b;
+ return forward>=.055&&Math.abs(dy*a-dx*b)<=forward*W/(2*620)&&visible(cam,target)
+}
+function cameraMap(){
+ const {x,y,cell}=mini,cam=cams[channel],mint='#8ef4c7';
+ box(c,'#455b57',936,125,211,295);
+ box(c,'#071113',938,127,207,291);
+ txt('B1  /  CCTV',950,155,16,mint);
+ txt('0'+(channel+1),1132,155,16,mint,'right');
+ box(c,'#314944',948,166,187,1);
+ c.save();c.translate(x,y);
+ map.forEach((row,j)=>[...row].forEach((tile,i)=>{
+  if(tile==='.')box(c,'#485b60',i*cell,j*cell,cell,cell)
+ }));
+ // Highlight the selected camera's unobstructed view.
+ for(let j=0;j<map.length;j++)for(let i=0;i<map[j].length;i++){
+  if(map[j][i]==='.'&&onCamera(cam,{x:i+.5,y:j+.5}))box(c,'#4eaa8c',i*cell,j*cell,cell,cell)
+ }
+ cams.forEach((o,i)=>{
+  const active=i===channel,ink=active?mint:'#d4ddde';
+  c.save();c.translate(o.x*cell,o.y*cell);c.rotate(o.a);
+  c.fillStyle=ink;c.beginPath();c.moveTo(20,0);c.lineTo(11,-5);c.lineTo(11,5);c.fill();
+  c.rotate(-o.a);dot(c,'#061012',0,0,12);dot(c,ink,0,0,10);
+  txt(String(i+1),0,5,14,'#071113','center');c.restore()
+ });
+ const detected=onCamera(cam,m);
+ if(detected){
+  let u=m.x*cell,v=m.y*cell;
+  if(Math.hypot(u-cam.x*cell,v-cam.y*cell)>12){
+   dot(c,'#271012',u,v,6);dot(c,'#ff6655',u,v,4)
+  }else{c.strokeStyle='#ff6655';c.lineWidth=2;c.beginPath();c.arc(cam.x*cell,cam.y*cell,12,0,Math.PI*2);c.stroke()}
+ }
+ c.restore();
+ box(c,'#314944',948,351,187,1);
+ txt(detected?'●  움직임 감지':'▶  '+cam.name,950,375,15,detected?'#ff7763':mint);
+ txt('번호 클릭으로 전환',950,400,14,'#b0c2c4')
+}
 view.addEventListener('click',e=>{
  if(mode!=='room')return;
  let x=e.offsetX*W/view.clientWidth,y=e.offsetY*H/view.clientHeight;
+ const hit=miniHit(x,y);
+ if(hit>=0){selectCam(hit);return}
  if(y>=524&&y<=582&&x>=212&&x<940)selectCam(Math.floor((x-212)/182))
 });
 function controlRoom(dt){
@@ -444,6 +490,7 @@ function controlRoom(dt){
  box(c,'#071210bb',238,96,241,37);
  txt('●',250,121,19,'#ff674f');txt('CAM 0'+(channel+1)+'  '+cams[channel].name,276,121,18);
  txt(new Date(roomTime*1000).toISOString().slice(11,19),905,453,19,'#d2ffe9','right');
+ cameraMap();
  txt('B1   /   감시실',205,34,21);txt('배터리  5 / 5',814,34,17,'#9ce2bd','right');
  for(let i=0;i<5;i++)box(c,'#88e9ba',832+22*i,18,15,17);
  box(c,'#1e282a',0,510,W,138);box(c,'#3f494a',0,510,W,3);
