@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="ko"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>DEAD AIR — 제5방송국</title>
+<title>승전비 카르텔에서의 5일밤 — THE KIKI</title>
 <style>
 *{box-sizing:border-box}body{margin:0;background:#07090a;color:#ede9d9;font:16px 'Malgun Gothic',sans-serif;overflow:hidden;user-select:none}
 canvas,main,body:after{position:absolute;inset:0;width:100%;height:100%}body:after{content:'';pointer-events:none;background:repeating-linear-gradient(transparent 0 2px,#0002 2px 3px)}
@@ -20,18 +20,21 @@ nav button,.row button{width:auto;font-size:14px;padding:13px 18px}
 [hidden],#chooser[hidden]{display:none}
 h1{font-size:min(13vw,19vh)}p{margin-bottom:2vh}
 @media(max-height:620px){h1{font-size:13vh;margin:1vh 0}header{top:2vh}footer{bottom:2vh}}
+h1{font-size:min(10.5vw,17vh);white-space:nowrap;line-height:.97;letter-spacing:-.055em}
+h1 span{display:block;font:900 min(3.15vw,5vh)/1.35 'Malgun Gothic',sans-serif;letter-spacing:-.05em;margin-bottom:1.2vh}
+@media(max-width:700px){h1{font-size:min(18vw,14vh)}h1 span{font-size:min(6vw,5vh)}}
 </style>
 <svg width="0" height="0"><filter id="wear"><feTurbulence baseFrequency=".38 .1" numOctaves="3" result="n"/><feColorMatrix in="n" type="matrix" values="0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 9 -3" result="mask"/><feComposite in="SourceGraphic" in2="mask" operator="in"/></filter></svg>
 <canvas id="view" width="1152" height="648"></canvas>
 <main id="panel">
 <header><div><b>● REC</b> &nbsp; CAM 05</div><button id="sound">소리 ON</button></header>
-<small id="tag">제5방송국 &nbsp; / &nbsp; 야간 근무</small>
-<h1>DEAD<br>AIR</h1>
+<small id="tag">야간 근무</small>
+<h1><span>승전비 카르텔에서의 5일밤</span>THE KIKI</h1>
 <p id="info">페이즈 1  ·  배터리 5개 모으기　→　페이즈 2  ·  CCTV 감시<br>달리면 들킵니다. 쫓기면 손전등으로 놈의 눈을 비추세요.</p>
 <nav><button id="go"><span id="label">근무 시작</span> ▶</button>
 <button id="load" hidden>이어하기</button><button id="restart" hidden>처음부터</button></nav>
 <div class="row"><button id="dev">제작자 모드 OFF</button><div id="chooser" hidden><button id="one">1 · 배터리 수집</button><button id="two">2 · CCTV 감시</button></div></div>
-<footer>WASD 이동　 마우스·← → 회전　 SHIFT 달리기　 F 손전등　 E 조사　 TAB 지도<span>CH 05　//　V.0.7.1</span></footer>
+<footer>WASD 이동　 마우스·← → 회전　 SHIFT 달리기　 F 손전등　 E 조사　 TAB 지도<span>THE KIKI　//　V.0.7.1</span></footer>
 </main>
 <script>
 'use strict';
@@ -414,7 +417,7 @@ function world(camera=p,g=c,feed=false,office=false){
  if(keys.has('Tab'))floorPlan()
 }
 function floorPlan(){
- c.save();c.translate(185,130);box(c,'#081012f5',-33,-65,848,515);txt('제5방송국   /   B1',0,-21,24);
+ c.save();c.translate(185,130);box(c,'#081012f5',-33,-65,848,515);txt('THE KIKI   /   B1',0,-21,24);
  map.forEach((row,y)=>[...row].forEach((v,x)=>{if(v==='.')box(c,'#455356',x*24,y*24,24,24)}));
  zones.forEach((r,i)=>{
   let x=r.x*24,y=r.y*24;
