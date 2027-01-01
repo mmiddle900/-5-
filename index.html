@@ -1,0 +1,249 @@
+<!doctype html>
+<html lang="ko"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DEAD AIR — 제5방송국</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#07090a;color:#ede9d9;font:16px 'Malgun Gothic',sans-serif;overflow:hidden;user-select:none}
+canvas,main,body:after{position:absolute;inset:0;width:100%;height:100%}body:after{content:'';pointer-events:none;background:repeating-linear-gradient(transparent 0 2px,#0002 2px 3px)}
+main{display:flex;flex-direction:column;justify-content:center;padding-left:8vw;background:linear-gradient(90deg,#060809ee,transparent 75%)}[hidden]{display:none}
+header,footer{position:absolute;left:8vw;right:7vw;display:flex;justify-content:space-between;align-items:center;font:bold 13px monospace;letter-spacing:2px}header{top:6vh}footer{bottom:6vh;color:#aaa;letter-spacing:1px;font-size:12px}
+b,small{color:#ff5039}small{letter-spacing:4px;font:bold clamp(11px,1.3vw,18px) monospace;letter-spacing:.22em}
+h1{font:1000 min(13vw,22vh)/.81 'Arial Black',sans-serif;letter-spacing:-.08em;margin:3vh 0;transform:scaleX(.86);transform-origin:left;width:70%;filter:url(#wear)}
+p{line-height:1.8;color:#cdcac1;font-size:clamp(13px,1.2vw,19px);margin:0 0 4vh}
+button{cursor:pointer;color:#121313;background:#ff5039;border:0;font:bold 16px sans-serif;padding:16px 23px;width:235px;display:flex;justify-content:space-between;align-items:center}
+button:hover,button:focus-visible{background:#fff2d8}#sound{color:inherit;background:#090b0cc9;border:1px solid #766f68;font:13px monospace;width:auto;padding:9px 14px}#sound:hover{color:tomato}
+@media(max-width:700px){footer{font-size:10px;line-height:2}footer span{display:none}main{background:#0006}p{max-width:82vw}h1{font-size:20vw}}
+</style>
+<svg width="0" height="0"><filter id="wear"><feTurbulence baseFrequency=".38 .1" numOctaves="3" result="n"/><feColorMatrix in="n" type="matrix" values="0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 9 -3" result="mask"/><feComposite in="SourceGraphic" in2="mask" operator="in"/></filter></svg>
+<canvas id="view" width="1152" height="648"></canvas>
+<main id="panel">
+<header><div><b>● REC</b> &nbsp; CAM 05</div><button id="sound">소리 ON</button></header>
+<small id="tag">제5방송국 &nbsp; / &nbsp; 야간 근무</small>
+<h1>DEAD<br>AIR</h1>
+<p id="info">녹음 테이프 5개를 회수하고 출입구로 돌아오세요.<br>달리면 들킵니다. 쫓기면 손전등으로 놈의 눈을 비추세요.</p>
+<button id="go"><span id="label">근무 시작</span> ▶</button>
+<footer>WASD 이동　 마우스·← → 회전　 SHIFT 달리기　 F 손전등　 E 조사　 TAB 지도<span>CH 05　//　V.0.1</span></footer>
+</main>
+<script>
+'use strict';
+const $=id=>document.getElementById(id),view=$('view'),c=view.getContext('2d'),W=view.width,H=view.height;
+function surface(w,h){const a=document.createElement('canvas');a.width=w;a.height=h;return a.getContext('2d')}
+function box(g,color,x,y,w,h){g.fillStyle=color;g.fillRect(x,y,w,h)}
+function dot(g,col,x,y,r){g.fillStyle=col;g.beginPath();g.arc(x,y,r,0,7);g.fill()}
+function line(g,col,w,...pts){g.strokeStyle=col;g.lineWidth=w;g.beginPath();for(let i=0;i<pts.length;i+=2)g.lineTo(pts[i],pts[i+1]);g.stroke()}
+function txt(t,x,y,size=20,col='#f6f0de',align='left',g=c){g.textAlign=align;g.font='bold '+size+'px monospace';g.fillStyle=col;g.fillText(t,x,y)}
+function glow(g,x,y,r,color){let f=g.createRadialGradient(x,y,0,x,y,r);f.addColorStop(0,color);f.addColorStop(1,'transparent');box(g,f,x-r,y-r,2*r,2*r)}
+function grain(g,n,alpha){for(let i=0;i<n;i++)box(g,Math.random()<.5?'#fff':'#000',Math.random()*g.canvas.width,Math.random()*g.canvas.height,1,1+Math.random()*2)}
+// The receiver: jointed limbs, trailing cables and an oscilloscope face
+const beast=surface(480,700);
+function receiver(g){
+for(let i of [-1,1]){
+ g.save();g.translate(240,0);g.scale(i,1);
+ for(let k=0;k<11;k++){
+ g.beginPath();g.moveTo(30,180+k*5);g.bezierCurveTo(270-k*13,40+k*28,90+k*16,440,200+k*3,520+k*15);g.strokeStyle=k%3?'#100e10':'#51211b';g.lineWidth=3+k%5;g.stroke()}
+ for(let [x,y,u,v,w] of [[35,427,72,558,50],[72,558,85,690,30],[65,280,160,355,64],[160,355,190,518,35]]){
+ line(g,'#09090a',w,x,y,u,v);line(g,'#50211a',5,x+w*.4,y,u+w*.4,v);line(g,'#302b29',7,x-10,y,u-10,v);dot(g,'#100f10',x,y,w*.62);dot(g,'#443431',x,y,w*.36);dot(g,'#090b0c',x,y,w*.29)}
+ for(let j=0;j<5;j++)line(g,'#09090b',7,190,510,165+j*13,552,154+j*13,587-j*4);
+ line(g,'#0b0b0c',24,72,685,111,685);g.restore()
+}
+box(g,'#0c0c0e',185,190,110,270);
+for(let j=0;j<8;j++){let x=147+j*6;line(g,'#493531',13,x,264+j*20,235,295+j*18,480-x,264+j*20);line(g,'#161517',10,x,267+j*20,235,298+j*18,480-x,267+j*20)}
+g.translate(240,145);g.rotate(.16);
+line(g,'#141416',6,0,-62,-101,-128);line(g,'#161617',5,0,-60,70,-150);
+for(let [s,col] of [[0,'#973728'],[3,'#090a0b'],[10,'#372f2b'],[15,'#171618']]){
+g.fillStyle=col;g.beginPath();g.roundRect(-140+s,-98+s,280-2*s,196-2*s,25);g.fill()}
+box(g,'#08090a',-116,-76,191,152);
+for(let i=0;i<15;i++)box(g,'#252625',-108,-65+i*9,174,2);
+for(let y of [-51,-12]){dot(g,'#675047',99,y,16);dot(g,'#101013',99,y,14);line(g,'#856356',3,94,y-9,104,y+9)}
+for(let j=0;j<9;j++)box(g,'#060707',84,16+j*6,31,4);
+glow(g,-20,0,145,'#ff1a00');dot(g,'#ff351c',-20,0,43);dot(g,'#1c0605',-20,0,37);dot(g,'#fff3cd',-20,0,15);line(g,'#ff6748',2,-116,0,74,0);
+for(let i=0;i<1800;i++)box(g,'#fff1',Math.random()*246-123,Math.random()*162-81,Math.random()*4,1)
+}
+receiver(beast);
+const art=surface(W,H);
+box(art,'#0e1416',0,0,W,H);glow(art,829,262,530,'#76241a');dot(art,'#db3823',830,320,260);
+for(let j=0;j<100;j++)box(art,'#0a09091c',560,Math.random()*600,550,Math.random()*5)
+for(let i=0;i<15;i++){art.beginPath();art.moveTo(270+i*10,-30);art.bezierCurveTo(590,150+i*18,740,-40,1210,66+i*25);art.lineWidth=i%5+1;art.strokeStyle='#0b0b0d';art.stroke()}
+art.drawImage(beast.canvas,447,35,795,1160);
+const shade=art.createLinearGradient(0,370,0,648);shade.addColorStop(0,'transparent');shade.addColorStop(1,'#070809');box(art,shade,0,370,W,278);art.globalAlpha=.14;grain(art,165000);
+const walls=[];
+for(let j=0;j<3;j++){
+ let g=surface(256,256);box(g,['#757f80','#82776a','#697979'][j],0,0,256,256);
+ box(g,'#354748',0,141,256,115);box(g,'#a28e6e',0,146,256,6);
+ for(let i=0;i<250;i++)box(g,'#16171710',Math.random()*256,0,Math.random()*5,Math.random()*256);
+ for(let i of [0,252])box(g,'#25292b',i,0,4,256);
+ box(g,'#24282a',0,234,256,22);box(g,'#25292b',0,0,256,18);
+ for(let y of [24,38]){box(g,'#1d1f20',0,y,256,12);box(g,'#575552',0,y,256,4)}
+ if(j==1){box(g,'#282b2c',40,60,176,155);for(let y=70;y<208;y+=10)box(g,'#121619',48,y,160,6)}
+ if(j==2){txt('05',128,132,85,'#d4cbb2','center',g);txt('STUDIO',128,180,24,'#d4cbb2','center',g)}
+ g.globalAlpha=.15;grain(g,35000);walls.push(g.canvas)
+}
+const tape=surface(160,160),door=surface(160,240);
+glow(tape,80,80,80,'#ffa21a');box(tape,'#ffbe49',19,41,122,78);box(tape,'#261a18',24,46,112,68);box(tape,'#ffe3a0',29,51,102,37);
+for(let x of [51,109]){dot(tape,'#18181a',x,70,13);dot(tape,'#ebb951',x,70,5)}
+txt('A  ▰▰▰',80,108,16,'#ffca69','center',tape);
+box(door,'#15191a',5,0,150,240);box(door,'#324447',14,44,132,196);box(door,'#85ffca',20,6,120,32);txt('EXIT',80,31,27,'#132e29','center',door);box(door,'#111',29,66,102,64);box(door,'#a3b8af',22,157,116,9);
+const map=[
+'#################',
+'#.....#.........#',
+'#.###.#.###.###.#',
+'#...#...#...#...#',
+'###.###.#.###.#.#',
+'#.......#.....#.#',
+'#.###.#####.###.#',
+'#.#...#...#...#.#',
+'#.#.###.#.###.#.#',
+'#.......#.......#',
+'###.###.#.###.###',
+'#...#...#...#...#',
+'#.###.#####.###.#',
+'#...............#',
+'#################'];
+const walk=(x,y)=>map[Math.floor(y)]?.[Math.floor(x)]==='.',dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
+const exit={x:1.12,y:1.5},keys=new Set(),depth=new Float32Array(W);
+let mode='title',p,m,items,charge,energy,light,t,beat,alertTime,goal,step,stun,cool,seen,near,ac,master,sound=true,flash=0;
+function audio(){
+ if(!ac){ac=new AudioContext();master=ac.createGain();master.connect(ac.destination)}
+ ac.resume();master.gain.value=sound?.28:0
+}
+function fx(hz,end,len,vol=.3,type='sine'){
+ if(!ac||!sound)return;
+ let a=ac.createOscillator(),g=ac.createGain(),s=ac.currentTime;
+ a.type=type;a.frequency.setValueAtTime(hz,s);a.frequency.exponentialRampToValueAtTime(end,s+len);
+ g.gain.setValueAtTime(vol,s);g.gain.exponentialRampToValueAtTime(.0001,s+len);a.connect(g).connect(master);a.start();a.stop(s+len)
+}
+$('sound').onclick=()=>{sound=!sound;audio();$('sound').textContent=sound?'소리 ON':'소리 OFF';fx(500,400,.1)};
+function reset(){
+ p={x:1.7,y:1.5,a:0};m={x:15.5,y:13.5};
+ items=[[5,3],[1,7],[9,7],[15,1],[11,11]].map(([x,y])=>({x:x+.5,y:y+.5}));
+ charge=energy=100;light=true;t=beat=alertTime=step=stun=cool=flash=0;goal=null;seen=false;near=null
+}
+function menu(state){
+ mode=state;keys.clear();document.exitPointerLock?.();$('panel').hidden=false;
+ $('tag').textContent={paused:'Ⅱ　일시 정지',lost:'●　신호 두절',won:'■　송출 종료'}[state];
+ $('info').innerHTML=(state==='won'?'탈출 성공 · 모든 테이프를 회수했습니다.':state==='lost'?'수신기에게 붙잡혔습니다. 다음에는 모퉁이에서 시야를 끊으세요.':'TAB을 누르고 있으면 지도와 목표가 보입니다.')+'<br>회수 '+(5-items.length)+'/5　·　근무 시간 '+Math.floor(t)+'초';
+ $('label').textContent=state==='paused'?'계속하기':'다시 시작'
+}
+function lock(){try{view.requestPointerLock?.()?.catch(()=>{})}catch{}}
+$('go').onclick=()=>{audio();if(mode!=='paused')reset();mode='play';$('panel').hidden=true;lock();fx(180,40,.45)};
+view.onclick=()=>{if(mode==='play')lock()};
+document.onmousemove=e=>{if(mode==='play'&&(document.pointerLockElement||e.buttons))p.a+=e.movementX*.0026};
+document.onpointerlockchange=()=>{if(!document.pointerLockElement&&mode==='play')menu('paused')};
+onblur=()=>{if(mode==='play')menu('paused')};
+onkeyup=e=>keys.delete(e.code);
+onkeydown=e=>{
+ if(mode!=='play')return;
+ if(e.code==='Tab')e.preventDefault();
+ if(e.repeat)return;
+ keys.add(e.code);
+ if(e.code==='Escape'||e.code==='KeyP')menu('paused');
+ if(e.code==='KeyF'){light=!light&&charge>5;fx(350,60,.09,.24,'square')}
+ if(e.code==='KeyE'){
+ let item=items.find(o=>dist(p,o)<.88&&visible(p,o));
+ if(item){items.splice(items.indexOf(item),1);fx(430,1200,.35);charge=Math.min(100,charge+24)}
+ else if(!items.length&&dist(exit,p)<.9){fx(320,960,1);menu('won')}
+ }
+};
+function visible(a,b){
+ let n=Math.ceil(dist(a,b)*24);
+ for(let i=1;i<n;i++)if(!walk(a.x+(b.x-a.x)*i/n,a.y+(b.y-a.y)*i/n))return false;
+ return true
+}
+function route(a,b){
+ let start=(a.y|0)*17+(a.x|0),end=(b.y|0)*17+(b.x|0),q=[start],prev={[start]:-1};
+ if(start===end)return b;
+ for(let v of q){
+ if(v===end){while(prev[v]!==start)v=prev[v];return {x:v%17+.5,y:(v/17|0)+.5}}
+ for(let u of [v+1,v-1,v+17,v-17])if(!(u in prev)&&walk(u%17,u/17|0)){prev[u]=v;q.push(u)}
+ }
+ return a
+}
+function update(dt){
+ t+=dt;let k=s=>+keys.has(s);
+ p.a+=(k('ArrowRight')-k('ArrowLeft'))*dt*2.45;
+ let a=Math.cos(p.a),b=Math.sin(p.a),x=k('KeyW')-k('KeyS'),y=k('KeyD')-k('KeyA'),moving=x||y;
+ let running=moving&&(k('ShiftLeft')||k('ShiftRight'))&&energy>1;
+ energy=Math.max(0,Math.min(100,energy+dt*(running?-26:14)));
+ charge=Math.max(0,Math.min(100,charge+dt*(light?-2.5:6)));if(!charge)light=false;
+ let speed=dt*(running?3.7:2.05)/Math.max(1,Math.hypot(x,y)),dx=(a*x-b*y)*speed,dy=(b*x+a*y)*speed;
+ function free(x,y){return [-.17,.17].every(i=>[-.17,.17].every(j=>walk(x+i,y+j)))}
+ if(free(p.x+dx,p.y))p.x+=dx;if(free(p.x,p.y+dy))p.y+=dy;
+ if(moving){step-=dt;if(step<=0){step=running?.29:.46;fx(110,36,.15,running?.44:.19)}}
+ let d=dist(p,m);seen=d<8&&visible(p,m);
+ if(seen||(running&&d<8)){alertTime=4;goal={x:p.x,y:p.y}}else alertTime-=dt;
+ if(!goal||dist(m,goal)<.1){do{goal={x:(Math.random()*15|0)+1.5,y:(Math.random()*13|0)+1.5}}while(!walk(goal.x,goal.y))}
+ cool-=dt;stun-=dt;
+ if(seen&&light&&d<5&&cool<=0&&((m.x-p.x)*a+(m.y-p.y)*b)>.963*d){
+ stun=2.4;cool=8;charge=Math.max(0,charge-8);fx(900,50,.65,.24,'sawtooth')
+ }
+ if(stun<=0){
+ let z=seen?p:route(m,goal),v=Math.min(1,dt*(alertTime>0?2.25+(5-items.length)*.085:1.15)/(dist(z,m)||1));
+ m.x+=(z.x-m.x)*v;m.y+=(z.y-m.y)*v;
+ if(dist(m,p)<.42){mode='caught';flash=.68;fx(145,32,.7,.65,'sawtooth');fx(780,80,.5,.21,'square')}
+ }
+ beat-=dt;if(beat<=0){beat=Math.min(2,.32+d*.13);fx(73,39,.35,Math.min(.8,1.6/d));if(alertTime>0)fx(175,46,.24,.1,'triangle')}
+ near=items.find(o=>dist(p,o)<.88&&visible(p,o));
+}
+const beam=surface(W,H);
+let fall=beam.createRadialGradient(W/2,H/2,26,W/2,H/2,460);
+fall.addColorStop(0,'#02050700');fall.addColorStop(.55,'#02050738');fall.addColorStop(.62,'#02050799');fall.addColorStop(1,'#020507ee');box(beam,fall,0,0,W,H);
+function world(){
+ let a=Math.cos(p.a),b=Math.sin(p.a),cx=W/2,cy=H/2,f=620;
+ box(c,'#171c1e',0,0,W,cy);box(c,'#353838',0,cy,W,cy);
+ for(let j=1;j<=cy;j++){
+ let z=f*.5/j,u=p.x+z*(a+b*cx/f),v=p.y+z*(b-a*cx/f);
+ let dark=Math.min(.97,z*.16);
+ box(c,'rgba(0,0,0,'+dark+')',0,cy+j,W,1);
+ for(let i=0;i<W;i+=4,u-=b*z*4/f,v+=a*z*4/f){
+ if(u%1<.018||v%1<.018)box(c,'#05080988',i,cy+j,4,1);
+ if(z<5&&Math.abs(u%1-.5)<.24&&Math.abs(v%1-.5)<.07)box(c,'#b3c3b977',i,cy-j,4,1)
+ }
+ }
+ for(let i=0;i<W;i+=2){
+ let r=(i-cx)/f,dx=a-r*b,dy=b+r*a,x=p.x|0,y=p.y|0,sx=dx<0?-1:1,sy=dy<0?-1:1;
+ let ux=Math.abs(1/dx),uy=Math.abs(1/dy),tx=(dx<0?p.x-x:1+x-p.x)*ux,ty=(dy<0?p.y-y:1+y-p.y)*uy,z,side;
+ do{side=tx>ty;if(side){z=ty;ty+=uy;y+=sy}else{z=tx;tx+=ux;x+=sx}}while(walk(x,y));
+ depth[i]=depth[i+1]=z;
+ let h=f/z,u=(side?p.x+dx*z:p.y+dy*z)%1,j=(x*3+y*7)%9;
+ c.drawImage(walls[j<2?j+1:0],u*255|0,0,1,256,i,cy-h/2,2,h);
+ box(c,'rgba(1,5,7,'+Math.min(.98,.06+z*.117+(side?.14:0))+')',i,cy-h/2,2,h);
+ }
+ let objects=[...items,exit,m].map(o=>({o,z:(o.x-p.x)*a+(o.y-p.y)*b,q:(o.y-p.y)*a-(o.x-p.x)*b})).sort((u,v)=>v.z-u.z);
+ for(let {o,z,q} of objects){
+ if(z<.055)continue;
+ let img=o===m?beast:o===exit?door:tape,h=f*(o===m?.96:o===exit?.92:.38)/z,w=h*img.canvas.width/img.canvas.height;
+ let left=cx+q*f/z-w/2,top=cy-h/2+(o===m?Math.sin(t*10)*h*.015:o===exit?0:h*.32+Math.sin(t*3)*4);
+ let i=Math.max(0,Math.floor(left)),end=Math.min(W,left+w);
+ while(i<end){if(depth[i]<z){i++;continue}let s=i;while(i<end&&depth[i]>=z)i++;
+ c.save();c.beginPath();c.rect(s,0,i-s,H);c.clip();if(o===m&&stun>0)c.filter='grayscale(1) brightness(2)';c.drawImage(img.canvas,left,top,w,h);c.restore()}
+ }
+ c.drawImage(beam.canvas,0,0);if(!light)box(c,'#010609a8',0,0,W,H);
+ if(alertTime>0){let r=c.createRadialGradient(cx,cy,240,cx,cy,660);r.addColorStop(0,'transparent');r.addColorStop(1,'#dc271c88');box(c,r,0,0,W,H)}
+ dot(c,'white',cx,cy,2.5);
+ box(c,'#060809cc',28,25,240,68);txt('● REC',45,52,17,'#ff5338');txt(new Date(t*1000).toISOString().slice(11,19),246,52,16,'#bbb','right');
+ txt(items.length?'테이프 회수   '+(5-items.length)+' / 5':'출입구로 돌아가세요',45,80,19);
+ txt('TAB  지도    P  정지',W-36,52,17,'#d5d5ca','right');
+ for(let [i,name,v,col] of [[0,light?'조명 ON':'조명 OFF',charge,'#ffd280'],[1,'체력',energy,'#b2e5d8']]){
+ txt(name,39,588+i*29,16);box(c,'#303537',130,577+i*29,155,8);box(c,col,130,577+i*29,1.55*v,8)}
+ if(alertTime>0||stun>0)txt(stun>0?'수신기 정지  '+stun.toFixed(1):'신호 감지 · 추격 중',cx,64,22,stun>0?'#9fffd5':'#ff543d','center');
+ if(cool>0)txt('섬광 충전  '+Math.ceil(cool)+'초',W-40,602,17,'#ffb96e','right');
+ let hint=near?'[ E ]  테이프 회수':dist(p,exit)<.9?items.length?'출입구 잠김 · 테이프 '+items.length+'개 남음':'[ E ]  탈출':t<6?'TAB을 길게 눌러 위치를 확인하세요':'';
+ if(hint){box(c,'#070909cc',cx-200,494,400,48);txt(hint,cx,526,19,'#fff2d7','center')}
+ if(keys.has('Tab'))floorPlan()
+}
+function floorPlan(){
+ c.save();c.translate(372,130);box(c,'#081012f5',-33,-65,474,494);txt('제5방송국   /   B1',0,-21,24);
+ map.forEach((row,y)=>[...row].forEach((v,x)=>{if(v==='.')box(c,'#455356',x*24,y*24,24,24)}));
+ items.forEach(o=>dot(c,'#ffc74b',o.x*24,o.y*24,6));box(c,'#72ffc1',24,25,6,22);
+ txt('● 테이프',0,397,17,'#ffc74b');txt('▌출입구',158,397,17,'#72ffc1');txt('▶ 내 위치',310,397,17);
+ c.translate(p.x*24,p.y*24);c.rotate(p.a);c.fillStyle='white';c.beginPath();c.moveTo(13,0);c.lineTo(-7,8);c.lineTo(-4,0);c.lineTo(-7,-8);c.fill();c.restore()
+}
+let last=performance.now();
+function frame(now){
+ let dt=Math.min(.05,(now-last)/1000);last=now;
+ if(mode==='play'){update(dt);world()}
+ else if(mode==='caught'){flash-=dt;box(c,'#75190f',0,0,W,H);c.drawImage(beast.canvas,-310+Math.random()*30,-205,1900,2770);if(flash<=0)menu('lost')}
+ else{c.drawImage(art.canvas,0,0);glow(c,816,271,80+Math.sin(now*.003)*25,'#ff26144d')}
+ requestAnimationFrame(frame)
+}
+requestAnimationFrame(frame)
+</script></html>
