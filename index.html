@@ -12,6 +12,14 @@ p{line-height:1.8;color:#cdcac1;font-size:clamp(13px,1.2vw,19px);margin:0 0 4vh}
 button{cursor:pointer;color:#121313;background:#ff5039;border:0;font:bold 16px sans-serif;padding:16px 23px;width:235px;display:flex;justify-content:space-between;align-items:center}
 button:hover,button:focus-visible{background:#fff2d8}#sound{color:inherit;background:#090b0cc9;border:1px solid #766f68;font:13px monospace;width:auto;padding:9px 14px}#sound:hover{color:tomato}
 @media(max-width:700px){footer{font-size:10px;line-height:2}footer span{display:none}main{background:#0006}p{max-width:82vw}h1{font-size:20vw}}
+nav,.row,#chooser{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+nav button,.row button{width:auto;font-size:14px;padding:13px 18px}
+.row{margin-top:10px}.row button,#load,#restart{color:#e6e6dc;background:#101619e6;border:1px solid #5d6968}
+.row button:hover,#load:hover,#restart:hover{color:#ff674f;border-color:#ff674f}
+#chooser button{color:#a7ebce}
+[hidden],#chooser[hidden]{display:none}
+h1{font-size:min(13vw,19vh)}p{margin-bottom:2vh}
+@media(max-height:620px){h1{font-size:13vh;margin:1vh 0}header{top:2vh}footer{bottom:2vh}}
 </style>
 <svg width="0" height="0"><filter id="wear"><feTurbulence baseFrequency=".38 .1" numOctaves="3" result="n"/><feColorMatrix in="n" type="matrix" values="0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 9 -3" result="mask"/><feComposite in="SourceGraphic" in2="mask" operator="in"/></filter></svg>
 <canvas id="view" width="1152" height="648"></canvas>
@@ -19,9 +27,11 @@ button:hover,button:focus-visible{background:#fff2d8}#sound{color:inherit;backgr
 <header><div><b>● REC</b> &nbsp; CAM 05</div><button id="sound">소리 ON</button></header>
 <small id="tag">제5방송국 &nbsp; / &nbsp; 야간 근무</small>
 <h1>DEAD<br>AIR</h1>
-<p id="info">배터리 5개를 모으면 감시실로 이동해 CCTV가 켜집니다.<br>달리면 들킵니다. 쫓기면 손전등으로 놈의 눈을 비추세요.</p>
-<button id="go"><span id="label">근무 시작</span> ▶</button>
-<footer>WASD 이동　 마우스·← → 회전　 SHIFT 달리기　 F 손전등　 E 조사　 TAB 지도<span>CH 05　//　V.0.3</span></footer>
+<p id="info">페이즈 1  ·  배터리 5개 모으기　→　페이즈 2  ·  CCTV 감시<br>달리면 들킵니다. 쫓기면 손전등으로 놈의 눈을 비추세요.</p>
+<nav><button id="go"><span id="label">근무 시작</span> ▶</button>
+<button id="load" hidden>이어하기</button><button id="restart" hidden>처음부터</button></nav>
+<div class="row"><button id="dev">제작자 모드 OFF</button><div id="chooser" hidden><button id="one">1 · 배터리 수집</button><button id="two">2 · CCTV 감시</button></div></div>
+<footer>WASD 이동　 마우스·← → 회전　 SHIFT 달리기　 F 손전등　 E 조사　 TAB 지도<span>CH 05　//　V.0.4</span></footer>
 </main>
 <script>
 'use strict';
@@ -101,40 +111,95 @@ function fx(hz,end,len,vol=.3,type='sine'){
 $('sound').onclick=()=>{sound=!sound;audio();$('sound').textContent=sound?'소리 ON':'소리 OFF';fx(500,400,.1)};
 function reset(){
  p={x:1.7,y:1.5,a:0};m={x:15.5,y:13.5};
- items=[[5,3],[1,7],[9,7],[15,1],[11,11]].map(([x,y])=>({x:x+.5,y:y+.5}));
+ items=[[5,3],[1,7],[9,7],[15,1],[11,11]].map(([x,y],id)=>({id,x:x+.5,y:y+.5}));
  charge=energy=100;light=true;t=beat=alertTime=step=stun=cool=flash=0;goal=null;seen=false;near=null
 }
+const saveKey='dead-air.mm900.05.checkpoint.v1';
+let saved=null,creator=false,practice=false,resumeMode,notice='',noticeTime=0;
+function notify(s){notice=s;noticeTime=2.5}
+function showSave(){
+ $('load').hidden=!saved;
+ if(saved)$('load').textContent='이어하기  ·  '+(saved.phase===2?'P2 감시실':'P1 배터리 '+(5-saved.left.length)+'/5')
+}
+try{
+ const v=JSON.parse(localStorage.getItem(saveKey));
+ if(v && Array.isArray(v.left)&&v.left.length<=5&&v.left.every(n=>Number.isInteger(n)&&n>=0&&n<5)&&
+ v.phase===(v.left.length?1:2)&&Number.isFinite(v.time)&&walk(v.x,v.y)&&Number.isFinite(v.a))saved=v
+}catch{}
+showSave();
+function saveProgress(){
+ if(practice)return;
+ saved={phase:items.length?1:2,left:items.map(o=>o.id),x:p.x,y:p.y,a:p.a,time:t};
+ try{localStorage.setItem(saveKey,JSON.stringify(saved));notify('✓  체크포인트 저장됨')}
+ catch{notify('현재 탭에서만 이어하기 가능')}
+ showSave()
+}
 function menu(state){
- mode=state;keys.clear();document.exitPointerLock?.();$('panel').hidden=false;
- $('tag').textContent={paused:'Ⅱ　일시 정지',lost:'●　신호 두절'}[state];
- $('info').innerHTML=(state==='lost'?'고양이에게 붙잡혔습니다. 다음에는 모퉁이에서 시야를 끊으세요.':!items.length?'숫자 1~4로 CCTV 화면을 바꿀 수 있습니다.':'TAB을 누르고 있으면 지도와 목표가 보입니다.')+'<br>배터리 '+(5-items.length)+'/5　·　근무 시간 '+Math.floor(t)+'초';
- $('label').textContent=state==='paused'?'계속하기':'다시 시작'
+ resumeMode=mode;mode=state;keys.clear();document.exitPointerLock?.();$('panel').hidden=false;
+ $('tag').textContent=state==='lost'?'●　신호 두절':'Ⅱ　일시 정지';
+ $('info').innerHTML=(state==='lost'?'고양이에게 붙잡혔습니다.':!items.length?'감시실에서 모니터 앞에 서서 E를 누르세요.':'TAB을 누르고 있으면 배터리 위치가 보입니다.')+'<br>배터리 '+(5-items.length)+'/5　·　근무 시간 '+Math.floor(t)+'초';
+ $('label').textContent=state==='paused'?'계속하기':'처음부터';
+ $('restart').hidden=state!=='paused';
+ showSave()
 }
 function lock(){try{view.requestPointerLock?.()?.catch(()=>{})}catch{}}
-$('go').onclick=()=>{audio();if(mode!=='paused')reset();mode=items.length?'play':'room';$('panel').hidden=true;if(mode==='play')lock();fx(180,40,.45)};
-view.onclick=()=>{if(mode==='play')lock()};
-document.onmousemove=e=>{if(mode==='play'&&(document.pointerLockElement||e.buttons))p.a+=e.movementX*.0026};
-document.onpointerlockchange=()=>{if(!document.pointerLockElement&&mode==='play')menu('paused')};
-onblur=()=>{if(mode==='play'||mode==='room')menu('paused')};
+function walking(){return mode==='play'||mode==='office'}
+function start(which){
+ audio();keys.clear();$('panel').hidden=true;noticeTime=0;
+ if(which==='resume')mode=resumeMode;
+ else{
+  reset();practice=which==='test';mode='play';
+  if(which==='load'&&saved){
+   t=saved.time;items=items.filter(o=>saved.left.includes(o.id));
+   if(items.length){
+    p={x:saved.x,y:saved.y,a:saved.a};
+    if(dist(p,m)<6)m={x:1.5,y:1.5}
+   }else enterRoom();
+   notify('체크포인트에서 재개')
+  }else if(which==='skip'){practice=true;items=[];enterRoom()}
+ }
+ if(walking())lock();fx(180,40,.45)
+}
+$('go').onclick=()=>start(mode==='paused'?'resume':'new');
+$('restart').onclick=()=>start('new');
+$('load').onclick=()=>start('load');
+$('dev').onclick=()=>{
+ creator=!creator;$('dev').textContent='제작자 모드 '+(creator?'ON':'OFF');
+ $('chooser').hidden=!creator
+};
+$('one').onclick=()=>start('test');$('two').onclick=()=>start('skip');
+view.onclick=()=>{if(walking())lock()};
+document.onmousemove=e=>{if(walking()&&(document.pointerLockElement||e.buttons))p.a+=e.movementX*.0026};
+document.onpointerlockchange=()=>{if(!document.pointerLockElement&&walking())menu('paused')};
+onblur=()=>{if(walking()||mode==='room')menu('paused')};
 onkeyup=e=>keys.delete(e.code);
 onkeydown=e=>{
- if(mode==='room'){
-  if(e.repeat)return;
-  if(e.code==='Escape'||e.code==='KeyP')menu('paused');
-  else if(/^Digit[1-4]$/.test(e.code))selectCam(Number(e.code.slice(-1))-1);
-  else if(e.code==='KeyR')$('go').click();
-  return
- }
- if(mode!=='play')return;
+ if(!walking()&&mode!=='room')return;
  if(e.code==='Tab')e.preventDefault();
  if(e.repeat)return;
+ if(e.code==='Escape'||e.code==='KeyP'){menu('paused');return}
+ if(creator&&(e.code==='BracketRight'||e.code==='BracketLeft')){
+  if(e.code==='BracketRight'&&mode==='play')start('skip');
+  if(e.code==='BracketLeft'&&mode!=='play')start('test');
+  return
+ }
+ if(mode==='room'){
+  if(/^Digit[1-4]$/.test(e.code))selectCam(Number(e.code.slice(-1))-1);
+  if(e.code==='KeyE'){mode='office';keys.clear();lock()}
+  return
+ }
  keys.add(e.code);
- if(e.code==='Escape'||e.code==='KeyP')menu('paused');
+ if(mode==='office'){
+  if(e.code==='KeyE'&&atConsole()){mode='room';keys.clear();document.exitPointerLock?.();fx(720,420,.15)}
+  return
+ }
  if(e.code==='KeyF'){light=!light&&charge>5;fx(350,60,.09,.24,'square')}
  if(e.code==='KeyE'){
- let item=items.find(o=>dist(p,o)<.88&&visible(p,o));
- if(item){items.splice(items.indexOf(item),1);fx(430,1200,.35);charge=Math.min(100,charge+24)}
- if(!items.length)enterRoom()
+  let item=items.find(o=>dist(p,o)<.88&&visible(p,o));
+  if(item){
+   items.splice(items.indexOf(item),1);fx(430,1200,.35);charge=Math.min(100,charge+24);
+   saveProgress();if(!items.length)enterRoom()
+  }
  }
 };
 function visible(a,b){
@@ -181,7 +246,8 @@ const beam=surface(W,H);
 let fall=beam.createRadialGradient(W/2,H/2,26,W/2,H/2,460);
 fall.addColorStop(0,'#02050700');fall.addColorStop(.55,'#02050738');fall.addColorStop(.62,'#02050799');fall.addColorStop(1,'#020507ee');box(beam,fall,0,0,W,H);
 const ceiling=1.5,eye=.5;
-function world(camera=p,g=c,feed=false){
+function world(camera=p,g=c,feed=false,office=false){
+ const open=office?officeFree:walk;
  const p=camera,c=g;
  let a=Math.cos(p.a),b=Math.sin(p.a),cx=W/2,cy=H/2,f=620;
  box(c,'#171c1e',0,0,W,cy);box(c,'#353838',0,cy,W,cy);
@@ -198,12 +264,16 @@ function world(camera=p,g=c,feed=false){
  for(let i=0;i<W;i+=2){
  let r=(i-cx)/f,dx=a-r*b,dy=b+r*a,x=p.x|0,y=p.y|0,sx=dx<0?-1:1,sy=dy<0?-1:1;
  let ux=Math.abs(1/dx),uy=Math.abs(1/dy),tx=(dx<0?p.x-x:1+x-p.x)*ux,ty=(dy<0?p.y-y:1+y-p.y)*uy,z,side;
- do{side=tx>ty;if(side){z=ty;ty+=uy;y+=sy}else{z=tx;tx+=ux;x+=sx}}while(walk(x,y));
+ do{side=tx>ty;if(side){z=ty;ty+=uy;y+=sy}else{z=tx;tx+=ux;x+=sx}}while(open(x,y));
  depth[i]=depth[i+1]=z;
  let h=f/z,u=(side?p.x+dx*z:p.y+dy*z)%1,j=(x*3+y*7)%9;
- c.drawImage(walls[j<2?j+1:0],u*255|0,0,1,256,i,cy-h*(ceiling-eye),2,h*ceiling);
- box(c,'rgba(1,5,7,'+Math.min(.98,.06+z*.117+(side?.14:0))+')',i,cy-h*(ceiling-eye),2,h*ceiling);
+ const panel=office&&panels[officeMap[y][x]];
+ const tex=panel?panel.canvas:walls[j<2?j+1:0];
+ if(panel&&((side&&dy>0)||(!side&&dx<0)))u=1-u;
+ c.drawImage(tex,u*(tex.width-1)|0,0,1,tex.height,i,cy-h*(ceiling-eye),2,h*ceiling);
+ box(c,'rgba(1,5,7,'+Math.min(.98,office?.03+z*.065:.06+z*.117+(side?.14:0))+')',i,cy-h*(ceiling-eye),2,h*ceiling);
  }
+ if(office)return;
  let objects=[...items,m].map(o=>({o,z:(o.x-p.x)*a+(o.y-p.y)*b,q:(o.y-p.y)*a-(o.x-p.x)*b})).sort((u,v)=>v.z-u.z);
  for(let {o,z,q} of objects){
  if(z<.055)continue;
@@ -217,7 +287,7 @@ function world(camera=p,g=c,feed=false){
  c.drawImage(beam.canvas,0,0);if(!light)box(c,'#010609a8',0,0,W,H);
  if(alertTime>0){let r=c.createRadialGradient(cx,cy,240,cx,cy,660);r.addColorStop(0,'transparent');r.addColorStop(1,'#dc271c88');box(c,r,0,0,W,H)}
  dot(c,'white',cx,cy,2.5);
- box(c,'#060809cc',28,25,240,68);txt('● REC',45,52,17,'#ff5338');txt(new Date(t*1000).toISOString().slice(11,19),246,52,16,'#bbb','right');
+ box(c,'#060809cc',28,25,240,68);txt('PHASE 01',45,52,17,'#ff5338');txt(new Date(t*1000).toISOString().slice(11,19),246,52,16,'#bbb','right');
  txt('배터리   '+(5-items.length)+' / 5',45,80,19);
  txt('TAB  지도    P  정지',W-36,52,17,'#d5d5ca','right');
  for(let [i,name,v,col] of [[0,light?'조명 ON':'조명 OFF',charge,'#ffd280'],[1,'체력',energy,'#b2e5d8']]){
@@ -246,8 +316,92 @@ let channel,roomTime,refresh,waypoint;
 function selectCam(i){
  channel=i;refresh=0;fx(810,340,.1,.09,'square')
 }
+// The desk occupies the near edge of the north wall. Doors are scenery for now.
+const officeMap=['###M###','#.....#','#.....#','A.....B','#.....#','#.....#','#LL#LL#'];
+const officeFree=(x,y)=>officeMap[Math.floor(y)]?.[Math.floor(x)]==='.';
+const panels={};
+for(const key of ['M','A','B','L']){
+ const g=surface(384,576);panels[key]=g;
+ g.drawImage(walls[0],0,0,384,576);
+ const rect=(...args)=>box(g,...args);
+ if(key==='M'){
+  rect('#11181a',0,178,384,225);rect('#485856',4,182,376,217);
+  rect('#050a0b',8,186,368,209);rect('#0f1818',155,399,74,76);
+  rect('#162223',46,105,292,52);txt('CCTV  /  05',192,142,32,'#a6ffdb','center',g);
+  glow(g,192,162,80,'#81ffbd33')
+ }else if(key==='L'){
+  for(let x of [0,192]){
+   rect('#0d1517',x,94,192,482);rect('#374447',x+5,100,182,467);
+   for(let i=0;i<5;i++)rect('#0e1a1e',x+31,145+i*13,130,6);
+   rect('#142022',x+145,319,21,64);rect('#879499',x+151,325,9,49);
+   txt(x?'02':'01',x+96,259,22,'#bec6ae','center',g)
+  }
+ }else{
+  rect('#12171b',6,98,372,478);rect('#2b383a',24,121,336,455);
+  for(let y=124;y<574;y+=30){rect('#142224',24,y,336,6);rect('#505955',24,y+6,336,2)}
+  rect('#11191c',64,222,256,128);rect('#263638',72,230,240,112);
+  txt('DOOR '+key,192,299,42,'#d0c4a2','center',g);
+  rect('#ff5039',92,90,200,11);glow(g,192,94,145,'#ff35165a');
+  for(let x=24;x<360;x+=42)rect('#d79836',x,528,23,18)
+ }
+}
+function atConsole(){return p.y<2.95&&Math.abs(p.x-3.5)<1.12&&Math.sin(p.a)<-.48}
+function moveOffice(dt){
+ let key=k=>Number(keys.has(k));
+ p.a+=(key('ArrowRight')-key('ArrowLeft'))*2.45*dt;
+ let dx=key('KeyW')-key('KeyS'),dy=key('KeyD')-key('KeyA'),s=dt*1.75/Math.max(1,Math.hypot(dx,dy));
+ let a=Math.cos(p.a),b=Math.sin(p.a);
+ const free=(x,y)=>x>1.18&&x<5.82&&y>1.18&&y<5.82&&(x<2.07||x>4.93||y>1.9);
+ let x=p.x+(a*dx-b*dy)*s,y=p.y+(b*dx+a*dy)*s;
+ if(free(x,p.y))p.x=x;if(free(p.x,y))p.y=y;
+ if((dx||dy)&&(step-=dt)<=0){step=.48;fx(105,42,.15,.13)}
+}
+function drawDesk(){
+ // Clip the desk faces against the near plane before projecting.
+ let a=Math.cos(p.a),b=Math.sin(p.a);
+ function face(color,...points){
+  const poly=points.map(([x,y,h])=>[(x-p.x)*a+(y-p.y)*b,(y-p.y)*a-(x-p.x)*b,eye-h]);
+  c.beginPath();
+  const vertex=([z,u,v])=>c.lineTo(576+620*u/z,324+620*v/z);
+  let prev=poly.at(-1);
+  for(let pt of poly){
+   if((prev[0]>.03)!==(pt[0]>.03)){
+    let f=(.03-prev[0])/(pt[0]-prev[0]);vertex(prev.map((v,i)=>v+(pt[i]-v)*f))
+   }
+   if(pt[0]>.03)vertex(pt);prev=pt
+  }
+  c.fillStyle=color;c.fill()
+ }
+ function top(col,x,y,w,d,h=.336){face(col,[x,y,h],[x+w,y,h],[x+w,y+d,h],[x,y+d,h])}
+ function front(col,x,h,w,d,y=1.72){face(col,[x,y,h],[x+w,y,h],[x+w,y,h+d],[x,y,h+d])}
+ if(p.x<2.25||p.x>4.75){
+  let x=p.x<2.25?2.25:4.75;
+  face('#18252a',[x,1,0],[x,1.72,0],[x,1.72,.335],[x,1,.335])
+ }
+ if(p.y>1.72){
+  front('#101b20',2.25,0,2.5,.335);front('#728080',2.25,.31,2.5,.025);
+  for(let x of [2.31,4.12])for(let y of [.03,.17]){
+   front('#29353a',x,y,.57,.12);front('#101519',x+.15,y+.065,.27,.024)
+  }
+ }
+ top('#425053',2.25,1,2.5,.72);top('#13191b',3.16,1.27,.68,.26);
+ for(let i=0;i<12;i++)for(let j=0;j<4;j++)top('#838b85',3.18+i*.054,1.29+j*.056,.044,.043);
+ top('#131d1e',4.04,1.2,.48,.32);
+ for(let i=0;i<5;i++)top('#8df1b9',4.08+.082*i,1.24,.055,.2);
+ top('#c6bfab',2.54,1.18,.37,.43);
+ for(let i=0;i<7;i++)top('#6c6a60',2.59,1.27+i*.035,.24,.008)
+}
+function officeView(dt){
+ moveOffice(dt);world(p,c,false,true);drawDesk();
+ glow(c,576,325,520,'#7ae6ce0c');
+ box(c,'#080f12db',26,24,274,73);
+ txt('PHASE 02   /   감시실',44,55,20,'#97f0ce');txt('배터리  5 / 5    ·    CCTV',44,82,16);
+ txt('P  일시 정지',1115,55,17,'#eee','right');dot(c,'#eee',576,324,2);
+ box(c,'#040a0dd9',331,551,490,50);
+ txt(atConsole()?'[ E ]  CCTV 감시 시작':'모니터 앞까지 이동하세요  ·  WASD',576,583,19,'#b4f7db','center')
+}
 function enterRoom(){
- mode='room';keys.clear();document.exitPointerLock?.();
+ mode='office';keys.clear();p={x:3.5,y:4.55,a:-Math.PI/2};step=0;
  roomTime=0;waypoint=0;stun=alertTime=0;near=null;
  selectCam(0);fx(240,920,.8)
 }
@@ -257,12 +411,17 @@ view.addEventListener('click',e=>{
  if(y>=524&&y<=582&&x>=212&&x<940)selectCam(Math.floor((x-212)/182))
 });
 function controlRoom(dt){
- roomTime+=dt;refresh-=dt;
+ roomTime+=dt;t+=dt;refresh-=dt;
  // The same pursuer patrols the corridors without targeting the control room.
  if(dist(m,cams[waypoint])<.15)waypoint=(waypoint+1)%cams.length;
  let dest=route(m,cams[waypoint]),fraction=Math.min(1,dt*1.15/(dist(m,dest)||1));
  m.x+=(dest.x-m.x)*fraction;m.y+=(dest.y-m.y)*fraction;
- if(refresh<=0){world(cams[channel],screenFeed,true);refresh=1/12}
+ if(refresh<=0){world(cams[channel],screenFeed,true);refresh=1/12;
+  panels.M.drawImage(screenFeed.canvas,12,189,360,202);
+  box(panels.M,'#45e6bf30',12,189,360,202);
+  txt('● CAM 0'+(channel+1),25,219,18,'#a3ffd7','left',panels.M)
+ }
+ if(mode==='office'){officeView(dt);return}
  box(c,'#101617',0,0,W,H);
  for(let side of [0,1]){
  c.save();if(side){c.translate(W,0);c.scale(-1,1)}
@@ -294,16 +453,23 @@ function controlRoom(dt){
  box(c,i===channel?'#98e2c3':'#354044',x+3,532,167,43);
  txt((i+1)+'  '+cams[i].name,x+86,560,17,i===channel?'#0e2020':'#d4dfdb','center')
  }
- txt('1–4  카메라 전환       P  일시 정지       R  처음부터',576,620,17,'#b0c2c4','center');
- if(roomTime<3){box(c,'#061010e6',362,243,428,72);txt('배터리 연결 완료  ·  CCTV 감시 시작',576,287,21,'#adfbd4','center')}
+ txt('1–4  카메라 전환       P  일시 정지       E  감시실로',576,620,17,'#b0c2c4','center');
+ 
 }
 let last=performance.now();
 function frame(now){
  let dt=Math.min(.05,(now-last)/1000);last=now;
  if(mode==='play'){update(dt);world()}
- else if(mode==='room')controlRoom(dt);
+ else if(mode==='room'||mode==='office')controlRoom(dt);
  else if(mode==='caught'){flash-=dt;box(c,'#75190f',0,0,W,H);let scale=2.55-flash*.75;c.drawImage(photo,W/2-340*scale+Math.random()*20,H/2-271*scale,720*scale,706*scale);if(flash<=0)menu('lost')}
  else{c.drawImage(art.canvas,0,0);c.drawImage(beast.canvas,583,73+4*Math.sin(now*.002),494,494)}
+ if(walking()||mode==='room'){
+  if(noticeTime>0){noticeTime-=dt;box(c,'#08120edb',396,85,360,39);txt(notice,576,111,17,'#97efc8','center')}
+  if(creator||practice){
+   box(c,'#050809e0',363,5,426,31);
+   txt((creator?'제작자  [ 이전   ] 다음':'연습')+(practice?'   ·   저장 안 함':''),576,26,15,'#ffce80','center')
+  }
+ }
  requestAnimationFrame(frame)
 }
 requestAnimationFrame(frame)
