@@ -34,7 +34,7 @@ h1 span{display:block;font:900 min(3.15vw,5vh)/1.35 'Malgun Gothic',sans-serif;l
 <nav><button id="go"><span id="label">근무 시작</span> ▶</button>
 <button id="load" hidden>이어하기</button><button id="restart" hidden>처음부터</button></nav>
 <div class="row"><button id="dev">제작자 모드 OFF</button><div id="chooser" hidden><button id="one">1 · 배터리 수집</button><button id="two">2 · CCTV 감시</button></div></div>
-<footer>WASD 이동　 마우스·← → 회전　 SHIFT 달리기　 F 손전등　 E 조사　 TAB 지도<span>THE KIKI　//　V.0.7.1</span></footer>
+<footer>WASD 이동　 마우스·← → 회전　 SHIFT 달리기　 F 손전등　 E 조사　 TAB 지도<span>THE KIKI　//　V.0.7.2</span></footer>
 </main>
 <script>
 'use strict';
@@ -168,6 +168,20 @@ function buildGuide(){
    let node={x,y,next:o};guidance.set(id,node);queue.push(node)
   }
  }
+}
+function kikiArrow(){
+ if(mode!=='play'||hiddenIn||alertTime<=0)return;
+ // Screen up is forward, screen right is the player's right.
+ const angle=Math.atan2(m.y-p.y,m.x-p.x)-p.a;
+ c.save();c.translate(92,164);
+ dot(c,'#180709eb',0,0,39);
+ c.strokeStyle='#ff6456';c.lineWidth=2;c.stroke();
+ c.save();c.rotate(angle);
+ c.beginPath();c.moveTo(0,-28);c.lineTo(18,19);c.lineTo(0,10);c.lineTo(-18,19);
+ c.closePath();c.fillStyle='#ff493b';c.fill();
+ c.strokeStyle='#ffb5a7';c.lineWidth=1.5;c.stroke();c.restore();
+ box(c,'#180709ed',-39,45,78,28);
+ txt('키키',0,65,18,'#ff9286','center');c.restore()
 }
 function compass(){
  if(!moved||hiddenIn||!items.length)return;
@@ -414,7 +428,8 @@ function world(camera=p,g=c,feed=false,office=false){
  if(cool>0)txt('섬광 충전  '+Math.ceil(cool)+'초',W-40,602,17,'#ffb96e','right');
  let hint=hiddenIn?'[ E ]  드럼통에서 나오기':near===potion?'[ E ]  물약 마시기 · 스테미너 동결 '+potionSeconds+'초':near?.kind?(spotted()?'키키의 시야 안 · 숨기 불가':'[ E ]  드럼통에 숨기 · 추격 해제'):near?'[ E ]  배터리 획득':t<6?'TAB을 길게 눌러 위치를 확인하세요':'';
  if(hint){box(c,'#070909cc',cx-200,494,400,48);txt(hint,cx,526,19,'#fff2d7','center')}
- if(keys.has('Tab'))floorPlan()
+ if(keys.has('Tab'))floorPlan();
+ kikiArrow()
 }
 function floorPlan(){
  c.save();c.translate(185,130);box(c,'#081012f5',-33,-65,848,515);txt('THE KIKI   /   B1',0,-21,24);
