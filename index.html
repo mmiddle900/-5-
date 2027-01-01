@@ -31,7 +31,7 @@ h1{font-size:min(13vw,19vh)}p{margin-bottom:2vh}
 <nav><button id="go"><span id="label">근무 시작</span> ▶</button>
 <button id="load" hidden>이어하기</button><button id="restart" hidden>처음부터</button></nav>
 <div class="row"><button id="dev">제작자 모드 OFF</button><div id="chooser" hidden><button id="one">1 · 배터리 수집</button><button id="two">2 · CCTV 감시</button></div></div>
-<footer>WASD 이동　 마우스·← → 회전　 SHIFT 달리기　 F 손전등　 E 조사　 TAB 지도<span>CH 05　//　V.0.5</span></footer>
+<footer>WASD 이동　 마우스·← → 회전　 SHIFT 달리기　 F 손전등　 E 조사　 TAB 지도<span>CH 05　//　V.0.6</span></footer>
 </main>
 <script>
 'use strict';
@@ -95,6 +95,35 @@ const map=[
 '#.###.#####.###.#',
 '#...............#',
 '#################'];
+// The five interior tiles on each axis match the office's local walkable area.
+const officeMap=['###M###','#.....#','#.....#','A.....B','#.....#','#.....#','#LL#LL#'];
+const hub={x:map[0].length/2,y:map.length/2,r:(officeMap.length-2)/2};
+for(let y=0;y<map.length;y++){
+ map[y]=[...map[y]].map((tile,x)=>{
+  const dx=x+.5-hub.x,dy=y+.5-hub.y,d=Math.max(Math.abs(dx),Math.abs(dy));
+  if(d===hub.r+.5)return '.';
+  if(d>hub.r)return tile;
+  if(dy===0&&Math.abs(dx)===hub.r-.5)return dx<0?'A':'B';
+  return 'H'
+ }).join('')
+}
+function drawHub(cell,inside){
+ const r=cell*hub.r;
+ c.save();c.translate(hub.x*cell,hub.y*cell);
+ box(c,'#ffcc75',1-r,1-r,2*r-2,2*r-2);
+ box(c,'#32291d',3-r,3-r,2*r-6,2*r-6);
+ for(const side of [-1,1]){
+  box(c,'#ffcc75',side*(r-2)-2,-cell/2,4,cell);
+  if(!inside)txt(side<0?'A':'B',side*(r-15),5,14,'#ffe0a4','center')
+ }
+ txt('감시실',0,inside?9:6,inside?12:18,'#ffe0a4','center');
+ if(inside){
+  const px=(p.x-officeMap[0].length/2)*cell,py=(p.y-officeMap.length/2)*cell;
+  dot(c,'#fff',px,py,3.5);
+  line(c,'#fff',2,px,py,px+Math.cos(p.a)*7,py+Math.sin(p.a)*7)
+ }
+ c.restore()
+}
 const walk=(x,y)=>map[Math.floor(y)]?.[Math.floor(x)]==='.',dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
 const keys=new Set(),depth=new Float32Array(W);
 let mode='title',p,m,items,charge,energy,light,t,beat,alertTime,goal,step,stun,cool,seen,near,ac,master,sound=true,flash=0;
@@ -111,7 +140,7 @@ function fx(hz,end,len,vol=.3,type='sine'){
 $('sound').onclick=()=>{sound=!sound;audio();$('sound').textContent=sound?'소리 ON':'소리 OFF';fx(500,400,.1)};
 function reset(){
  p={x:1.7,y:1.5,a:0};m={x:15.5,y:13.5};
- items=[[5,3],[1,7],[9,7],[15,1],[11,11]].map(([x,y],id)=>({id,x:x+.5,y:y+.5}));
+ items=[[5,3],[1,7],[11,7],[15,1],[11,11]].map(([x,y],id)=>({id,x:x+.5,y:y+.5}));
  charge=energy=100;light=true;t=beat=alertTime=step=stun=cool=flash=0;goal=null;seen=false;near=null
 }
 const saveKey='dead-air.mm900.05.checkpoint.v1';
@@ -124,7 +153,10 @@ function showSave(){
 try{
  const v=JSON.parse(localStorage.getItem(saveKey));
  if(v && Array.isArray(v.left)&&v.left.length<=5&&v.left.every(n=>Number.isInteger(n)&&n>=0&&n<5)&&
- v.phase===(v.left.length?1:2)&&Number.isFinite(v.time)&&walk(v.x,v.y)&&Number.isFinite(v.a))saved=v
+ v.phase===(v.left.length?1:2)&&Number.isFinite(v.time)&&Number.isFinite(v.x)&&Number.isFinite(v.y)&&Number.isFinite(v.a)){
+  if(![-.17,.17].every(i=>[-.17,.17].every(j=>walk(v.x+i,v.y+j))))Object.assign(v,{x:1.7,y:1.5,a:0});
+  saved=v
+ }
 }catch{}
 showSave();
 function saveProgress(){
@@ -267,7 +299,7 @@ function world(camera=p,g=c,feed=false,office=false){
  do{side=tx>ty;if(side){z=ty;ty+=uy;y+=sy}else{z=tx;tx+=ux;x+=sx}}while(open(x,y));
  depth[i]=depth[i+1]=z;
  let h=f/z,u=(side?p.x+dx*z:p.y+dy*z)%1,j=(x*3+y*7)%9;
- const panel=office&&panels[officeMap[y][x]];
+ const panel=panels[office?officeMap[y][x]:map[y][x]];
  const tex=panel?panel.canvas:walls[j<2?j+1:0];
  if(panel&&((side&&dy>0)||(!side&&dx<0)))u=1-u;
  c.drawImage(tex,u*(tex.width-1)|0,0,1,tex.height,i,cy-h*(ceiling-eye),2,h*ceiling);
@@ -301,6 +333,7 @@ function world(camera=p,g=c,feed=false,office=false){
 function floorPlan(){
  c.save();c.translate(372,130);box(c,'#081012f5',-33,-65,474,494);txt('제5방송국   /   B1',0,-21,24);
  map.forEach((row,y)=>[...row].forEach((v,x)=>{if(v==='.')box(c,'#455356',x*24,y*24,24,24)}));
+ drawHub(24,false);
  items.forEach(o=>dot(c,'#ffc74b',o.x*24,o.y*24,6));
  txt('● 배터리',0,397,17,'#ffc74b');txt('▶ 내 위치',310,397,17);
  c.translate(p.x*24,p.y*24);c.rotate(p.a);c.fillStyle='white';c.beginPath();c.moveTo(13,0);c.lineTo(-7,8);c.lineTo(-4,0);c.lineTo(-7,-8);c.fill();c.restore()
@@ -316,8 +349,7 @@ let channel,roomTime,refresh,waypoint;
 function selectCam(i){
  channel=i;refresh=0;fx(810,340,.1,.09,'square')
 }
-// The desk occupies the near edge of the north wall. Doors are scenery for now.
-const officeMap=['###M###','#.....#','#.....#','A.....B','#.....#','#.....#','#LL#LL#'];
+
 const officeFree=(x,y)=>officeMap[Math.floor(y)]?.[Math.floor(x)]==='.';
 const panels={};
 for(const key of ['M','A','B','L']){
@@ -430,6 +462,7 @@ function cameraMap(){
  for(let j=0;j<map.length;j++)for(let i=0;i<map[j].length;i++){
   if(map[j][i]==='.'&&onCamera(cam,{x:i+.5,y:j+.5}))box(c,'#4eaa8c',i*cell,j*cell,cell,cell)
  }
+ drawHub(cell,true);
  cams.forEach((o,i)=>{
   const active=i===channel,ink=active?mint:'#d4ddde';
   c.save();c.translate(o.x*cell,o.y*cell);c.rotate(o.a);
