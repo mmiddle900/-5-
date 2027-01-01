@@ -30,11 +30,11 @@ h1 span{display:block;font:900 min(3.15vw,5vh)/1.35 'Malgun Gothic',sans-serif;l
 <header><div><b>● REC</b> &nbsp; CAM 05</div><button id="sound">소리 ON</button></header>
 <small id="tag">야간 근무</small>
 <h1><span>승전비 카르텔에서의 5일밤</span>THE KIKI</h1>
-<p id="info">페이즈 1  ·  배터리 5개 모으기　→　감시실에서 오전 6시까지 생존<br>손전등으로 키키를 멈추세요. 감시실에서는 Q와 R로 문을 닫으세요.</p>
+<p id="info">페이즈 1  ·  배터리 5개 모으기　→　감시실에서 오전 6시까지 생존<br>손전등으로 키키를 멈추세요. CCTV를 끄고 Q와 R로 문을 닫으세요.</p>
 <nav><button id="go"><span id="label">근무 시작</span> ▶</button>
 <button id="load" hidden>이어하기</button><button id="restart" hidden>처음부터</button></nav>
 <div class="row"><button id="dev">제작자 모드 OFF</button><div id="chooser" hidden><button id="one">1 · 배터리 수집</button><button id="two">2 · CCTV 감시</button></div></div>
-<footer>WASD 이동　 마우스·← → 회전　 SHIFT 달리기　 F 손전등　 E 조사　 TAB 지도<span>THE KIKI　//　V.0.10.1</span></footer>
+<footer>WASD 이동　 마우스·← → 회전　 SHIFT 달리기　 F 손전등　 E 조사　 TAB 지도<span>THE KIKI　//　V.0.11</span></footer>
 </main>
 <script>
 'use strict';
@@ -528,6 +528,7 @@ function drawDoor(i){
  box(g,col,92,90,200,11)
 }
 function toggleDoor(i){
+ if(mode!=='office'&&!(mode==='room'&&closed[i]))return;
  if(power<=0){notify('전력 소진 · 문 조작 불가');return}
  closed[i]=!closed[i];drawDoor(i);fx(closed[i]?150:65,closed[i]?38:185,.28,.3,'triangle')
 }
@@ -619,11 +620,9 @@ function advanceNight(dt){
   let left=impact-roomTime;
   if(left<=1e-8){
    if(!closed[attackSide]){
-    mode='caught';flash=.68;keys.clear();document.exitPointerLock?.();
-    fx(145,32,.7,.65,'sawtooth');fx(780,80,.5,.21,'square');return
+    enterBreach();return
    }
    const side=attackSide;blocks++;fx(96,28,.45,.55,'triangle');
-   notify((side?'오른쪽':'왼쪽')+' 방어 성공 · 문 열기 가능');
    attackSide=-1;impact=null;drawDoor(side);
    afterBlock(side,progress)
   }else if(roomTime>=nextKnock){
@@ -643,11 +642,11 @@ function nightHUD(){
  txt('전력  '+Math.ceil(power-1e-8)+'%',931,32,21,col,'right');
  box(c,'#324143',953,18,168,13);box(c,col,953,18,1.68*power,13);
  for(let i=0;i<2;i++){
-  const x=i?960:16,shut=closed[i],hot=impact!==null&&attackSide===i;
-  const ink=hot&&!shut?'#ff6856':shut?'#ffc269':'#99e9cd';
+  const x=i?960:16,shut=closed[i];
+  const ink=shut?'#ffc269':watching?'#859394':'#99e9cd';
   box(c,ink,x,528,176,76);box(c,'#0b1418',x+2,530,172,72);
-  txt((i?'[R] 오른쪽':'[Q] 왼쪽')+(shut?' 닫힘':' 열림'),x+88,558,17,ink,'center');
-  txt(!power?'전력 없음':shut?'−1% / 5초':'닫기',x+88,586,15,ink,'center')
+  txt((watching&&!shut?'':i?'[R] ':'[Q] ')+(i?'오른쪽':'왼쪽')+(shut?' 닫힘':' 열림'),x+88,558,17,ink,'center');
+  txt(!power?'전력 없음':shut?'−1% / 5초':watching?'상태 확인':'닫기',x+88,586,15,ink,'center')
  }
 
 }
@@ -810,6 +809,36 @@ view.addEventListener('click',e=>{
  });
  if(button>=0)selectCam(button)
 });
+let breach;
+function enterBreach(){
+ const dx=(attackSide?6:1)-p.x,dy=3.5-p.y;
+ const turn=Math.atan2(dy,dx)-p.a;
+ breach={time:0,angle:p.a,turn:Math.atan2(Math.sin(turn),Math.cos(turn)),distance:Math.hypot(dx,dy)};
+ mode='breach';keys.clear();noticeTime=0;impact=null;document.exitPointerLock?.();
+ drawDoor(attackSide);box(panels.M,'#050809',12,189,360,202);
+ fx(120,28,.36,.5,'triangle');
+ drawBreach(0)
+}
+function drawBreach(dt){
+ const b=breach,previous=b.time;
+ b.time+=dt;
+ const turn=Math.min(1,b.time/.32),rush=Math.min(1,Math.max(0,(b.time-.32)/.62));
+ p.a=b.angle+b.turn*turn*turn*(3-2*turn);
+ world(p,c,false,true);drawDesk();
+ if(previous<.32&&b.time>=.32)fx(310,55,.55,.34,'sawtooth');
+ if(previous<.89&&b.time>=.89){fx(155,26,.48,.55,'sawtooth');fx(790,88,.27,.18,'square')}
+ const offset=b.angle+b.turn-p.a;
+ if(Math.abs(offset)<1.35){
+  const z=Math.max(.29,b.distance*(1-rush*rush)+.29*rush*rush);
+  const size=485/z,shake=Math.max(0,rush-.7)*40;
+  c.save();c.translate(W/2+620*Math.tan(offset)+shake*Math.sin(b.time*98),H/2+size*(.08-.19*Math.sin(rush*Math.PI))+shake*Math.cos(b.time*83));
+  c.rotate((attackSide?1:-1)*.18*Math.sin(rush*Math.PI));
+  c.drawImage(beast.canvas,-size/2,-size/2,size,size);c.restore()
+ }
+ if(b.time>.89)box(c,'rgba(85,0,3,.33)',0,0,W,H);
+ if(b.time>1.08)box(c,'rgba(0,0,0,'+Math.min(1,(b.time-1.08)/.28)+')',0,0,W,H);
+ if(b.time>=1.42)menu('lost')
+}
 function controlRoom(dt){
  for(let remaining=dt;remaining>1e-10;remaining-=.05){
   advanceNight(Math.min(.05,remaining));
@@ -860,6 +889,7 @@ function frame(now){
  let elapsed=Math.max(0,(now-last)/1000),dt=Math.min(.05,elapsed);last=now;
  if(mode==='play'){update(dt);world()}
  else if(mode==='room'||mode==='office')controlRoom(elapsed);
+ else if(mode==='breach')drawBreach(dt);
  else if(mode==='caught'){flash-=dt;box(c,'#75190f',0,0,W,H);let scale=2.55-flash*.75;c.drawImage(photo,W/2-340*scale+Math.random()*20,H/2-271*scale,720*scale,706*scale);if(flash<=0)menu('lost')}
  else{c.drawImage(art.canvas,0,0);c.drawImage(beast.canvas,583,73+4*Math.sin(now*.002),494,494)}
  if(walking()||mode==='room'){
