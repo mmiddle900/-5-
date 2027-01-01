@@ -34,7 +34,7 @@ h1 span{display:block;font:900 min(3.15vw,5vh)/1.35 'Malgun Gothic',sans-serif;l
 <nav><button id="go"><span id="label">근무 시작</span> ▶</button>
 <button id="load" hidden>이어하기</button><button id="restart" hidden>처음부터</button></nav>
 <div class="row"><button id="dev">제작자 모드 OFF</button><div id="chooser" hidden><button id="one">1 · 배터리 수집</button><button id="two">2 · CCTV 감시</button></div></div>
-<footer>WASD 이동　 마우스·← → 회전　 SHIFT 달리기　 F 손전등　 E 조사　 TAB 지도<span>THE KIKI　//　V.0.11</span></footer>
+<footer>WASD 이동　 마우스·← → 회전　 SHIFT 달리기　 F 손전등　 E 조사　 TAB 지도<span>THE KIKI　//　V.0.11.1</span></footer>
 </main>
 <script>
 'use strict';
@@ -759,6 +759,30 @@ function onCamera(cam,target){
  const forward=dx*a+dy*b;
  return forward>=.055&&Math.abs(dy*a-dx*b)<=forward*W/(2*620)&&visible(cam,target)
 }
+const blindColor='#ffbd85',cameraLayers=[];
+let coverage;
+function coverageMap(selected){
+ if(cameraLayers[selected])return cameraLayers[selected];
+ const w=map[0].length*mini.cell,h=map.length*mini.cell;
+ // Store one visibility bit per camera at each walkable minimap pixel.
+ if(!coverage){
+  coverage=new Int16Array(w*h).fill(-1);
+  for(let y=0;y<h;y++)for(let x=0;x<w;x++){
+   const point={x:(x+.5)/mini.cell,y:(y+.5)/mini.cell};
+   if(!walk(point.x,point.y))continue;
+   let mask=0;
+   cams.forEach((cam,i)=>{if(onCamera(cam,point))mask|=1<<i});
+   coverage[y*w+x]=mask
+  }
+ }
+ const layer=surface(w,h);
+ for(let i=0;i<coverage.length;i++){
+  const mask=coverage[i];
+  if(mask<0)continue;
+  box(layer,mask===0?blindColor:(mask&(1<<selected))?'#4eaa8c':'#485b60',i%w,Math.floor(i/w),1,1)
+ }
+ return cameraLayers[selected]=layer
+}
 function cameraMap(){
  const {x,y,cell}=mini,cam=cams[channel],mint='#8ef4c7';
  box(c,'#455b57',936,125,211,295);
@@ -767,13 +791,7 @@ function cameraMap(){
  txt('0'+(channel+1),1132,155,16,mint,'right');
  box(c,'#314944',948,166,187,1);
  c.save();c.translate(x,y);
- map.forEach((row,j)=>[...row].forEach((tile,i)=>{
-  if(tile==='.')box(c,'#485b60',i*cell,j*cell,cell,cell)
- }));
- // Highlight the selected camera's unobstructed view.
- for(let j=0;j<map.length;j++)for(let i=0;i<map[j].length;i++){
-  if(map[j][i]==='.'&&onCamera(cam,{x:i+.5,y:j+.5}))box(c,'#4eaa8c',i*cell,j*cell,cell,cell)
- }
+ c.drawImage(coverageMap(channel).canvas,0,0);
  drawHub(cell,true);
  cams.forEach((o,i)=>{
   const active=i===channel,ink=active?mint:'#d4ddde';
@@ -791,7 +809,8 @@ function cameraMap(){
  }
  c.restore();
  box(c,'#314944',948,351,187,1);
- txt('▶  '+cam.name,950,375,15,mint);
+ box(c,blindColor,950,363,11,11);txt('사각지대',967,374,14,blindColor);
+ box(c,'#4eaa8c',1049,363,11,11);txt('현재 시야',1066,374,14,mint);
  txt('번호 클릭으로 전환',950,400,14,'#b0c2c4')
 }
 view.addEventListener('click',e=>{
