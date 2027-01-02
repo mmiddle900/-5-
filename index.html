@@ -34,7 +34,7 @@ h1 span{display:block;font:900 min(3.15vw,5vh)/1.35 'Malgun Gothic',sans-serif;l
 <nav><button id="go"><span id="label">근무 시작</span> ▶</button>
 <button id="load" hidden>이어하기</button><button id="restart" hidden>처음부터</button></nav>
 <div class="row"><button id="dev">제작자 모드 OFF</button><div id="chooser" hidden><button id="one">1 · 배터리 수집</button><button id="two">2 · CCTV 감시</button></div></div>
-<footer>WASD 이동　 마우스·← → 회전　 SHIFT 달리기　 F 손전등　 E 조사　 TAB 지도<span>THE KIKI　//　V.0.14.1</span></footer>
+<footer>WASD 이동　 마우스·← → 회전　 SHIFT 달리기　 F 손전등　 E 조사　 TAB 지도<span>THE KIKI　//　V.0.15</span></footer>
 </main>
 <script>
 'use strict';
@@ -368,7 +368,7 @@ const beam=surface(W,H);
 let fall=beam.createRadialGradient(W/2,H/2,26,W/2,H/2,460);
 fall.addColorStop(0,'#02050700');fall.addColorStop(.55,'#02050738');fall.addColorStop(.62,'#02050799');fall.addColorStop(1,'#020507ee');box(beam,fall,0,0,W,H);
 const ceiling=1.5,eye=.5;
-function world(camera=p,g=c,feed=false,office=false){
+function world(camera=p,g=c,office=false){
  const open=office?officeFree:walk;
  const p=camera,c=g;
  let a=Math.cos(p.a),b=Math.sin(p.a),cx=W/2,cy=H/2,f=620;
@@ -411,7 +411,7 @@ function world(camera=p,g=c,feed=false,office=false){
  while(i<end){if(depth[i]<z){i++;continue}let s=i;while(i<end&&depth[i]>=z)i++;
  c.save();c.beginPath();c.rect(s,0,i-s,H);c.clip();if(o===m&&stun>0)c.filter='grayscale(1) brightness(2)';c.drawImage(img.canvas,left,top,w,h);c.restore()}
  }
- if(feed)return;
+
  c.drawImage(beam.canvas,0,0);if(!light)box(c,'#010609a8',0,0,W,H);
  if(alertTime>0){let r=c.createRadialGradient(cx,cy,240,cx,cy,660);r.addColorStop(0,'transparent');r.addColorStop(1,'#dc271c88');box(c,r,0,0,W,H)}
  if(hiddenIn){
@@ -472,7 +472,95 @@ const cams=[
  {x:23.7,y:15.7,a:Math.PI+.78,name:'회의실'}
 ];
 function camButton(i){return {x:216+182*(i%4),y:518+43*Math.floor(i/4),w:173,h:39}}
-const screenFeed=surface(W,H);
+// Fixed high-angle cameras. Use the same pitch for the image and coverage overlay.
+const fw=704,fh=396,lens=360,mount=2.5,pitch=34*Math.PI/180;
+const pc=Math.cos(pitch),ps=Math.sin(pitch),screenFeed=surface(fw,fh);
+function projectFeed(cam,o,height=.48){
+ const dx=o.x-cam.x,dy=o.y-cam.y,a=Math.cos(cam.a),b=Math.sin(cam.a);
+ const forward=dx*a+dy*b,drop=mount-height,z=forward*pc+drop*ps;
+ return {x:fw/2+lens*(dy*a-dx*b)/z,y:fh/2+lens*(drop*pc-forward*ps)/z,z}
+}
+function onCamera(cam,target){
+ const q=projectFeed(cam,target);
+ return q.z>0&&q.x>=0&&q.x<fw&&q.y>=0&&q.y<fh&&visible(cam,target)
+}
+// Trace static architecture once per channel and keep depth for foreground occlusion.
+const feedTextures=new Map();
+function cameraBackground(cam){
+ const g=surface(fw,fh),frame=g.createImageData(fw,fh),pixels=frame.data;
+ const depth=new Float32Array(fw*fh),a=Math.cos(cam.a),b=Math.sin(cam.a);
+ for(let j=0;j<fh;j++){
+  const v=(j+.5-fh/2)/lens,forward=pc-v*ps,down=ps+v*pc,ground=mount/down;
+  for(let i=0;i<fw;i++){
+   const u=(i+.5-fw/2)/lens,dx=forward*a-u*b,dy=forward*b+u*a;
+   let x=cam.x|0,y=cam.y|0,sx=dx<0?-1:1,sy=dy<0?-1:1;
+   const ux=1/Math.abs(dx),uy=1/Math.abs(dy);
+   let tx=(dx<0?cam.x-x:x+1-cam.x)*ux,ty=(dy<0?cam.y-y:y+1-cam.y)*uy,z=ground,side;
+   while(Math.min(tx,ty)<ground){
+    side=tx>ty;
+    const hit=side?ty:tx;
+    if(side){ty+=uy;y+=sy}else{tx+=ux;x+=sx}
+    if(map[y][x]!=='.'){z=hit;break}
+   }
+   const pos=j*fw+i,wx=cam.x+dx*z,wy=cam.y+dy*z;
+   depth[pos]=z;
+   let tone;
+   if(z===ground){
+    const seam=Math.min(Math.abs(wx-Math.round(wx)),Math.abs(wy-Math.round(wy)));
+    tone=seam<.014?34:((x+y)%2?90:80);
+    tone+=8*Math.sin(wx*2.4)*Math.cos(wy*2.4)+Math.random()*6
+   }else{
+    const tile=map[y][x],index=(x*3+y*7)%9;
+    const texture=panels[tile]?.canvas||walls[index<2?index+1:0];
+    let tex=feedTextures.get(texture);
+    if(!tex){
+     tex=texture.getContext('2d').getImageData(0,0,texture.width,texture.height).data;
+     feedTextures.set(texture,tex)
+    }
+    let s=(side?wx:wy)%1;
+    if((side&&dy>0)||(!side&&dx<0))s=1-s;
+    const col=Math.floor(s*(texture.width-1)),row=Math.floor((.04+.96*z/ground)*(texture.height-1));
+    const offset=4*(row*texture.width+col);
+    tone=(tex[offset]+2*tex[offset+1]+tex[offset+2])*(side?.21:.25)
+   }
+   tone*=Math.max(.24,1-z*.068)*(1-.22*(u*u+v*v));
+   pixels[pos*4]=tone;pixels[pos*4+1]=tone+5;pixels[pos*4+2]=tone+6;pixels[pos*4+3]=255
+  }
+ }
+ g.putImageData(frame,0,0);
+ return {image:g.canvas,depth}
+}
+function renderFeed(cam){
+ const g=screenFeed,back=cam.background||(cam.background=cameraBackground(cam));
+ g.drawImage(back.image,0,0);
+ const objects=[];
+ for(const o of [...drums,...(used?[]:[potion]),m]){
+  const size=o===m?.96:o===potion?.42:.83;
+  const q=projectFeed(cam,o,size/2);
+  if(q.z<=0||q.x<0||q.x>=fw||q.y<0||q.y>=fh||!visible(cam,o))continue;
+  objects.push({o,q,size})
+ }
+ objects.sort((a,b)=>b.q.z-a.q.z);
+ for(const {o,q,size} of objects){
+  const img=(o===m?beast:o===potion?flask:drum).canvas;
+  const h=lens*size/q.z,w=h*img.width/img.height,left=q.x-w/2,top=q.y-h/2;
+  const foot=projectFeed(cam,o,0);
+  g.save();g.beginPath();
+  for(let y=Math.max(0,Math.floor(top));y<Math.min(fh,foot.y+h*.15);y++){
+   let x=Math.max(0,Math.floor(left)),end=Math.min(fw,Math.ceil(left+w));
+   while(x<end){
+    if(back.depth[y*fw+x]<q.z-.12){x++;continue}
+    const start=x++;
+    while(x<end&&back.depth[y*fw+x]>=q.z-.12)x++;
+    g.rect(start,y,x-start,1)
+   }
+  }
+  g.clip();
+  g.fillStyle='#01040688';g.beginPath();g.ellipse(foot.x,foot.y,w*.45,h*.12,0,0,Math.PI*2);g.fill();
+  g.drawImage(img,left,top,w,h);g.restore()
+ }
+}
+
 let channel,roomTime,refresh,waypoint;
 function selectCam(i){
  channel=i;refresh=0;fx(810,340,.1,.09,'square')
@@ -804,7 +892,7 @@ function drawDesk(){
 
 }
 function officeView(dt){
- moveOffice(dt);world(p,c,false,true);drawDesk();
+ moveOffice(dt);world(p,c,true);drawDesk();
  glow(c,576,325,520,'#7ae6ce0c');
  dot(c,'#eee',576,324,2);
  box(c,'#040a0dd9',280,551,592,50);
@@ -821,11 +909,6 @@ function enterRoom(){
 const mini={x:755,y:124,cell:15};
 function miniHit(x,y){
  return cams.findIndex(cam=>Math.hypot(x-mini.x-cam.x*mini.cell,y-mini.y-cam.y*mini.cell)<=16)
-}
-function onCamera(cam,target){
- const dx=target.x-cam.x,dy=target.y-cam.y,a=Math.cos(cam.a),b=Math.sin(cam.a);
- const forward=dx*a+dy*b;
- return forward>=.055&&Math.abs(dy*a-dx*b)<=forward*W/(2*620)&&visible(cam,target)
 }
 const blindColor='#ffbd85',cameraLayers=[];
 let coverage;
@@ -912,7 +995,7 @@ function drawBreach(dt){
  b.time+=dt;
  const turn=Math.min(1,b.time/.32),rush=Math.min(1,Math.max(0,(b.time-.32)/.62));
  p.a=b.angle+b.turn*turn*turn*(3-2*turn);
- world(p,c,false,true);drawDesk();
+ world(p,c,true);drawDesk();
  if(previous<.32&&b.time>=.32)fx(310,55,.55,.34,'sawtooth');
  if(previous<.89&&b.time>=.89){fx(155,26,.48,.55,'sawtooth');fx(790,88,.27,.18,'square')}
  const offset=b.angle+b.turn-p.a;
@@ -938,7 +1021,7 @@ function controlRoom(dt){
   txt(power?'CCTV  /  STANDBY':'OFFLINE',192,300,27,power?'#90debd':'#ef735d','center',panels.M);
   officeView(Math.min(dt,.05));nightHUD();return
  }
- if(refresh<=0){world(cams[channel],screenFeed,true);refresh=1/12}
+ if(refresh<=0){renderFeed(cams[channel]);refresh=1/12}
  box(c,'#101617',0,0,W,H);
  box(c,'#354747',13,73,720,412);box(c,'#050908',15,75,716,408);
  c.save();c.filter='grayscale(1) contrast(1.22) brightness(1.35)';
